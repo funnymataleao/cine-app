@@ -1,0 +1,21 @@
+.DS_Store
+build/
+DerivedData/
+.build/
+*.xcuserstate
+xcuserdata/
+
+# Personal configuration: signing team, bundle ID, API keys, OAuth clients
+Config/Secrets.local.xcconfig
+Config/*.local.xcconfig
+*.p12
+*.mobileprovision
+.env*
+
+# Local agent workspace: tasks, drafts, screenshots, install scripts
+.agents/drafts/
+.agents/shots/
+.agents/design/
+.agents/reviews/
+.agents/reports/*/
+.agents/install-office.sh

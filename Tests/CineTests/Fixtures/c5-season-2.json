@@ -1,0 +1,46 @@
+{
+  "episodes": [
+    {
+      "episode_number": 1,
+      "name": "Season 2, Episode 1",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    },
+    {
+      "episode_number": 2,
+      "name": "Season 2, Episode 2",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    },
+    {
+      "episode_number": 3,
+      "name": "Season 2, Episode 3",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    },
+    {
+      "episode_number": 4,
+      "name": "Season 2, Episode 4",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    },
+    {
+      "episode_number": 5,
+      "name": "Season 2, Episode 5",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    },
+    {
+      "episode_number": 6,
+      "name": "Season 2, Episode 6",
+      "overview": "An unexpected discovery.",
+      "runtime": 52,
+      "air_date": "2025-01-01"
+    }
+  ]
+}

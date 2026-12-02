@@ -1,0 +1,335 @@
+{
+  "results": [
+    {
+      "id": 1,
+      "media_type": "movie",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-1.png",
+      "poster_path": "/poster-1.png",
+      "vote_average": 7.699999999999999,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100001"
+      },
+      "title": "Northern Light",
+      "release_date": "2026-03-01",
+      "runtime": 134,
+      "release_dates": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "release_dates": [
+              {
+                "certification": "PG-13",
+                "type": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "media_type": "tv",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-2.png",
+      "poster_path": "/poster-2.png",
+      "vote_average": 7.8,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100002"
+      },
+      "name": "Glass Horizon",
+      "first_air_date": "2025-11-01",
+      "number_of_seasons": 3,
+      "content_ratings": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "rating": "TV-14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "media_type": "movie",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-3.png",
+      "poster_path": "/poster-3.png",
+      "vote_average": 7.8999999999999995,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100003"
+      },
+      "title": "Silent Harbor",
+      "release_date": "2026-03-01",
+      "runtime": 134,
+      "release_dates": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "release_dates": [
+              {
+                "certification": "PG-13",
+                "type": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "media_type": "tv",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-4.png",
+      "poster_path": "/poster-4.png",
+      "vote_average": 8.0,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100004"
+      },
+      "name": "Atlas Station",
+      "first_air_date": "2025-11-01",
+      "number_of_seasons": 3,
+      "content_ratings": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "rating": "TV-14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "media_type": "movie",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-5.png",
+      "poster_path": "/poster-5.png",
+      "vote_average": 8.1,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100005"
+      },
+      "title": "The Long Road",
+      "release_date": "2026-03-01",
+      "runtime": 134,
+      "release_dates": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "release_dates": [
+              {
+                "certification": "PG-13",
+                "type": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "media_type": "tv",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-6.png",
+      "poster_path": "/poster-6.png",
+      "vote_average": 8.2,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100006"
+      },
+      "name": "Midnight Current",
+      "first_air_date": "2025-11-01",
+      "number_of_seasons": 3,
+      "content_ratings": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "rating": "TV-14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "media_type": "movie",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-7.png",
+      "poster_path": "/poster-7.png",
+      "vote_average": 8.299999999999999,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100007"
+      },
+      "title": "Cloud City",
+      "release_date": "2026-03-01",
+      "runtime": 134,
+      "release_dates": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "release_dates": [
+              {
+                "certification": "PG-13",
+                "type": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "media_type": "tv",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-8.png",
+      "poster_path": "/poster-8.png",
+      "vote_average": 8.4,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100008"
+      },
+      "name": "The Green Valley",
+      "first_air_date": "2025-11-01",
+      "number_of_seasons": 3,
+      "content_ratings": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "rating": "TV-14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "media_type": "movie",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-9.png",
+      "poster_path": "/poster-9.png",
+      "vote_average": 8.5,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt100009"
+      },
+      "title": "Parallel Lines",
+      "release_date": "2026-03-01",
+      "runtime": 134,
+      "release_dates": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "release_dates": [
+              {
+                "certification": "PG-13",
+                "type": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "media_type": "tv",
+      "overview": "A journey into an unfamiliar place brings new discoveries and unexpected friendships. Original synthetic catalog entry for interface verification.",
+      "backdrop_path": "/fixture-10.png",
+      "poster_path": "/poster-10.png",
+      "vote_average": 8.6,
+      "genres": [
+        {
+          "name": "Drama"
+        },
+        {
+          "name": "Mystery"
+        }
+      ],
+      "external_ids": {
+        "imdb_id": "tt1000010"
+      },
+      "name": "Last Signal",
+      "first_air_date": "2025-11-01",
+      "number_of_seasons": 3,
+      "content_ratings": {
+        "results": [
+          {
+            "iso_3166_1": "US",
+            "rating": "TV-14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 99,
+      "media_type": "person",
+      "name": "Fixture person",
+      "vote_average": 0
+    }
+  ]
+}

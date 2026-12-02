@@ -1,0 +1,16 @@
+{
+  "id": 102,
+  "name": "Fixture series",
+  "content_ratings": {
+    "results": [
+      {
+        "iso_3166_1": "US",
+        "rating": "TV-14"
+      },
+      {
+        "iso_3166_1": "RU",
+        "rating": "16+"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CINÉ Music Link</title><link rel="stylesheet" href="pair.css"></head>
+<body>
+<main>
+<header><div class="brand">CINÉ</div><div class="tag">MUSIC LINK</div></header>
+<h1>Подключение музыки</h1>
+<p>Перенеси свою музыкальную страницу, любимые треки, альбомы и плейлисты из YouTube Music на Apple TV.</p>
+<ol><li><a href="https://music.youtube.com/" target="_blank" rel="noopener noreferrer">Открой YouTube Music</a> и войди в аккаунт на официальном сайте Google.</li><li>В CINÉ открой настройки YouTube Music и выбери подключение через браузер.</li><li>Вставь одноразовую ссылку с экрана телевизора. Нажми «Синхронизировать».</li></ol>
+<label for="link">Ссылка с Apple TV</label>
+<input id="link" type="text" autocomplete="off" spellcheck="false" placeholder="http://192.168.…/#…">
+<button id="sync">Синхронизировать</button>
+<progress id="progress" max="1" value="0" hidden></progress>
+<p id="status" role="status" aria-live="polite"></p>
+<aside>На телевизор передаются только музыкальные метаданные. Пароль, cookies и токены Google не читаются. Передача зашифрована одноразовым ключом. Обновить библиотеку можно тем же способом.</aside>
+</main><script src="extract.js"></script><script src="pair.js"></script>
+</body></html>

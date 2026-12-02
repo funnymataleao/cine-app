@@ -1,0 +1,301 @@
+{
+ "contents": {
+  "tvBrowseRenderer": {
+   "content": {
+    "tvSurfaceContentRenderer": {
+     "content": {
+      "sectionListRenderer": {
+       "contents": [
+        {
+         "shelfRenderer": {
+          "headerRenderer": {
+           "shelfHeaderRenderer": {
+            "title": {
+             "runs": [
+              {
+               "text": "Послушать ещё раз"
+              }
+             ]
+            }
+           }
+          },
+          "content": {
+           "horizontalListRenderer": {
+            "items": [
+             {
+              "tileRenderer": {
+               "contentType": "TILE_CONTENT_TYPE_VIDEO",
+               "contentId": "tvsong00001",
+               "header": {
+                "tileHeaderRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/tvsong00001/hqdefault.jpg",
+                    "width": 480,
+                    "height": 360
+                   }
+                  ]
+                 }
+                }
+               },
+               "metadata": {
+                "tileMetadataRenderer": {
+                 "title": {
+                  "simpleText": "Track Tile"
+                 },
+                 "lines": [
+                  {
+                   "lineRenderer": {
+                    "items": [
+                     {
+                      "lineItemRenderer": {
+                       "text": {
+                        "runs": [
+                         {
+                          "text": "Artist C"
+                         }
+                        ]
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               },
+               "onSelectCommand": {
+                "watchEndpoint": {
+                 "videoId": "tvsong00001",
+                 "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                   "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                  }
+                 }
+                }
+               }
+              }
+             },
+             {
+              "tileRenderer": {
+               "contentType": "TILE_CONTENT_TYPE_PLAYLIST",
+               "contentId": "PLlisten0001",
+               "header": {
+                "tileHeaderRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/coverPLlisten0001/hqdefault.jpg",
+                    "width": 480,
+                    "height": 360
+                   }
+                  ]
+                 }
+                }
+               },
+               "metadata": {
+                "tileMetadataRenderer": {
+                 "title": {
+                  "simpleText": "Road trip"
+                 },
+                 "lines": []
+                }
+               },
+               "onSelectCommand": {
+                "browseEndpoint": {
+                 "browseId": "VLPLlisten0001"
+                }
+               }
+              }
+             }
+            ],
+            "continuations": [
+             {
+              "nextContinuationData": {
+               "continuation": "ROW_CONT"
+              }
+             }
+            ]
+           }
+          }
+         }
+        },
+        {
+         "shelfRenderer": {
+          "headerRenderer": {
+           "shelfHeaderRenderer": {
+            "title": {
+             "runs": [
+              {
+               "text": "Недавно прослушанные"
+              }
+             ]
+            }
+           }
+          },
+          "content": {
+           "horizontalListRenderer": {
+            "items": [
+             {
+              "tileRenderer": {
+               "contentType": "TILE_CONTENT_TYPE_VIDEO",
+               "contentId": "tvsong00002",
+               "header": {
+                "tileHeaderRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/tvsong00002/hqdefault.jpg",
+                    "width": 480,
+                    "height": 360
+                   }
+                  ]
+                 }
+                }
+               },
+               "metadata": {
+                "tileMetadataRenderer": {
+                 "title": {
+                  "simpleText": "Song Two"
+                 },
+                 "lines": [
+                  {
+                   "lineRenderer": {
+                    "items": [
+                     {
+                      "lineItemRenderer": {
+                       "text": {
+                        "runs": [
+                         {
+                          "text": "Artist D"
+                         }
+                        ]
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               },
+               "onSelectCommand": {
+                "watchEndpoint": {
+                 "videoId": "tvsong00002"
+                }
+               }
+              }
+             },
+             {
+              "tileRenderer": {
+               "contentType": "TILE_CONTENT_TYPE_VIDEO",
+               "contentId": "tvsong00003",
+               "header": {
+                "tileHeaderRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/tvsong00003/hqdefault.jpg",
+                    "width": 480,
+                    "height": 360
+                   }
+                  ]
+                 }
+                }
+               },
+               "metadata": {
+                "tileMetadataRenderer": {
+                 "title": {
+                  "simpleText": "Song Three"
+                 },
+                 "lines": [
+                  {
+                   "lineRenderer": {
+                    "items": [
+                     {
+                      "lineItemRenderer": {
+                       "text": {
+                        "runs": [
+                         {
+                          "text": "Artist D"
+                         }
+                        ]
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               },
+               "onSelectCommand": {
+                "watchEndpoint": {
+                 "videoId": "tvsong00003"
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        },
+        {
+         "shelfRenderer": {
+          "content": {
+           "horizontalListRenderer": {
+            "items": [
+             {
+              "tileRenderer": {
+               "contentType": "TILE_CONTENT_TYPE_PLAYLIST",
+               "contentId": "PLmine000001",
+               "header": {
+                "tileHeaderRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/coverPLmine000001/hqdefault.jpg",
+                    "width": 480,
+                    "height": 360
+                   }
+                  ]
+                 }
+                }
+               },
+               "metadata": {
+                "tileMetadataRenderer": {
+                 "title": {
+                  "simpleText": "My list"
+                 },
+                 "lines": []
+                }
+               },
+               "onSelectCommand": {
+                "browseEndpoint": {
+                 "browseId": "VLPLmine000001"
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       ],
+       "continuations": [
+        {
+         "nextContinuationData": {
+          "continuation": "TOPICS_PAGE_2"
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

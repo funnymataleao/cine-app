@@ -1,0 +1,32 @@
+[
+  {
+    "file_path": "/ru-low.png",
+    "iso_639_1": "ru",
+    "vote_average": 6,
+    "width": 200
+  },
+  {
+    "file_path": "/ru-best.png",
+    "iso_639_1": "ru",
+    "vote_average": 8,
+    "width": 500
+  },
+  {
+    "file_path": "/ru-wide.png",
+    "iso_639_1": "ru",
+    "vote_average": 8,
+    "width": 800
+  },
+  {
+    "file_path": "/en.png",
+    "iso_639_1": "en",
+    "vote_average": 9,
+    "width": 700
+  },
+  {
+    "file_path": "/neutral.png",
+    "iso_639_1": null,
+    "vote_average": 10,
+    "width": 1000
+  }
+]

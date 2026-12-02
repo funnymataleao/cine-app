@@ -1,0 +1,22 @@
+// Shared build settings. Personal values (signing team, bundle ID, API keys)
+// go to Config/Secrets.local.xcconfig, which is git-ignored.
+// Start from Config/Secrets.example.xcconfig — see README.md.
+
+// Signing: override these in Secrets.local.xcconfig.
+DEVELOPMENT_TEAM =
+CINE_BUNDLE_ID = com.example.cine
+CINE_APP_GROUP = group.$(CINE_BUNDLE_ID)
+
+// API keys and OAuth clients: empty by default, the matching features stay hidden.
+TMDB_API_KEY =
+MDBLIST_API_KEY =
+KINOPUB_CLIENT_ID =
+KINOPUB_CLIENT_SECRET =
+YTM_OAUTH_CLIENT_ID =
+YTM_OAUTH_CLIENT_SECRET =
+
+#include? "Secrets.local.xcconfig"
+
+// The app is installed on the TV as a Debug build: optimize Swift anyway.
+// -Onone made SwiftUI bodies several times slower on device (perf runs).
+SWIFT_OPTIMIZATION_LEVEL = -O

@@ -1,0 +1,60 @@
+{
+  "ratings": [
+    {
+      "source": "imdb",
+      "value": "8.1",
+      "score": 81,
+      "votes": 150,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "tomatoes",
+      "value": 94,
+      "score": 94,
+      "votes": 150,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "metacritic",
+      "value": 78,
+      "score": 78,
+      "votes": 150,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "metacriticuser",
+      "value": 19,
+      "score": 19,
+      "votes": 42,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "popcorn",
+      "value": 22,
+      "score": 22,
+      "votes": 42,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "trakt",
+      "value": 90,
+      "score": 90,
+      "votes": 42,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "tmdb",
+      "value": 85,
+      "score": 85,
+      "votes": 42,
+      "url": "https://example.com/rating"
+    },
+    {
+      "source": "letterboxd",
+      "value": 95,
+      "score": 95,
+      "votes": 42,
+      "url": "https://example.com/rating"
+    }
+  ]
+}

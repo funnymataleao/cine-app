@@ -1,0 +1,14 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const collect = require("./extract.js");
+const fixtures = path.resolve(__dirname,"../../Tests/CineTests/Fixtures/ytmusic");
+const read = name => JSON.parse(fs.readFileSync(path.join(fixtures,name+".json"),"utf8"));
+const home = collect("home",read("home"));
+assert(home.shelves.length >= 3, "Home should retain real shelves");
+assert(home.items.length > 10);
+const playlist = collect("playlist",read("playlist"));
+assert(playlist.items.filter(x=>x.kind==="song"||x.kind==="video").length>0);
+assert(home.items.every(x=>x.id && x.title && !("cookie" in x) && !("authorization" in x)));
+assert(collect("home",{}).items.length===0);
+console.log("Browser metadata parser: PASS; home shelves="+home.shelves.length+", home items="+home.items.length+", playlist items="+playlist.items.length);

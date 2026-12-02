@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "trackName": "Unrelated movie",
+      "releaseDate": "2024-01-01",
+      "previewUrl": "https://example.com/wrong.mp4"
+    },
+    {
+      "trackName": "Fixture movie",
+      "releaseDate": "2025-03-01",
+      "previewUrl": "https://example.com/not-direct.m3u8"
+    },
+    {
+      "trackName": "Fixture movie",
+      "releaseDate": "2025-04-04",
+      "previewUrl": "https://example.com/fixture.mp4"
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+[
+  {
+    "id": "top10",
+    "titleKey": "Top 10 Today",
+    "style": "landscape",
+    "source": "trending/all/day"
+  },
+  {
+    "id": "weekly",
+    "titleKey": "Trending This Week",
+    "style": "poster",
+    "source": "trending/all/week"
+  },
+  {
+    "id": "theaters",
+    "titleKey": "New in Theaters",
+    "style": "poster",
+    "source": "movie/now_playing"
+  },
+  {
+    "id": "upcoming",
+    "titleKey": "Coming Soon",
+    "style": "poster",
+    "source": "movie/upcoming"
+  },
+  {
+    "id": "movies",
+    "titleKey": "Popular Movies",
+    "style": "poster",
+    "source": "movie/popular"
+  },
+  {
+    "id": "series",
+    "titleKey": "Popular Series",
+    "style": "poster",
+    "source": "tv/popular"
+  },
+  {
+    "id": "onair",
+    "titleKey": "On the Air",
+    "style": "poster",
+    "source": "tv/on_the_air"
+  },
+  {
+    "id": "netflix",
+    "titleKey": "Netflix Originals",
+    "style": "landscape",
+    "source": "discover/tv?with_networks=213"
+  },
+  {
+    "id": "hbo",
+    "titleKey": "HBO",
+    "style": "poster",
+    "source": "discover/tv?with_networks=49"
+  },
+  {
+    "id": "apple",
+    "titleKey": "Apple TV+",
+    "style": "landscape",
+    "source": "discover/tv?with_networks=2552"
+  },
+  {
+    "id": "disney",
+    "titleKey": "Disney+",
+    "style": "poster",
+    "source": "discover/tv?with_networks=2739"
+  },
+  {
+    "id": "prime",
+    "titleKey": "Prime Video",
+    "style": "poster",
+    "source": "discover/tv?with_networks=1024"
+  },
+  {
+    "id": "hulu",
+    "titleKey": "Hulu",
+    "style": "poster",
+    "source": "discover/tv?with_networks=453"
+  },
+  {
+    "id": "marvel",
+    "titleKey": "Marvel Studios",
+    "style": "poster",
+    "source": "discover/movie?with_companies=420"
+  },
+  {
+    "id": "pixar",
+    "titleKey": "Pixar",
+    "style": "poster",
+    "source": "discover/movie?with_companies=3"
+  },
+  {
+    "id": "a24",
+    "titleKey": "A24",
+    "style": "poster",
+    "source": "discover/movie?with_companies=41077"
+  },
+  {
+    "id": "topmovies",
+    "titleKey": "Top Rated Movies",
+    "style": "poster",
+    "source": "movie/top_rated"
+  },
+  {
+    "id": "topseries",
+    "titleKey": "Top Rated Series",
+    "style": "poster",
+    "source": "tv/top_rated"
+  },
+  {
+    "id": "action",
+    "titleKey": "Action",
+    "style": "poster",
+    "source": "discover/movie?with_genres=28"
+  },
+  {
+    "id": "comedy",
+    "titleKey": "Comedy",
+    "style": "poster",
+    "source": "discover/movie?with_genres=35"
+  },
+  {
+    "id": "scifi",
+    "titleKey": "Sci-Fi & Fantasy",
+    "style": "poster",
+    "source": "discover/tv?with_genres=10765"
+  },
+  {
+    "id": "horror",
+    "titleKey": "Horror",
+    "style": "poster",
+    "source": "discover/movie?with_genres=27"
+  },
+  {
+    "id": "crime",
+    "titleKey": "Crime Series",
+    "style": "poster",
+    "source": "discover/tv?with_genres=80"
+  },
+  {
+    "id": "animation",
+    "titleKey": "Animation",
+    "style": "poster",
+    "source": "discover/movie?with_genres=16"
+  },
+  {
+    "id": "docs",
+    "titleKey": "Documentaries",
+    "style": "poster",
+    "source": "discover/movie?with_genres=99"
+  },
+  {
+    "id": "anime",
+    "titleKey": "Anime",
+    "style": "poster",
+    "source": "discover/tv?with_genres=16&with_original_language=ja"
+  },
+  {
+    "id": "kdrama",
+    "titleKey": "K-Drama",
+    "style": "poster",
+    "source": "discover/tv?with_original_language=ko&with_genres=18"
+  },
+  {
+    "id": "french",
+    "titleKey": "French Cinema",
+    "style": "poster",
+    "source": "discover/movie?with_original_language=fr"
+  },
+  {
+    "id": "russian",
+    "titleKey": "Russian Cinema",
+    "style": "poster",
+    "source": "discover/movie?with_original_language=ru"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "CINÉ Music Link",
+  "description": "Copy music metadata from your signed-in YouTube Music pages to your paired CINÉ television.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://music.youtube.com/*"],
+  "optional_host_permissions": ["http://*/*"],
+  "action": { "default_title": "Connect CINÉ Music" },
+  "background": { "service_worker": "background.js" }
+}

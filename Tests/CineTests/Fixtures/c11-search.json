@@ -1,0 +1,7 @@
+{"total_pages":1,"results":[
+{"id":438631,"media_type":"movie","title":"Dune","original_title":"Dune","release_date":"2021-09-15","poster_path":"/dune.png","backdrop_path":"/dune-bg.png","vote_average":8.0,"vote_count":1000,"runtime":155},
+{"id":841,"media_type":"movie","title":"Dune","original_title":"Dune","release_date":"1984-12-14","poster_path":"/dune-old.png","backdrop_path":"/dune-old-bg.png","vote_average":6.4,"vote_count":500},
+{"id":202879,"media_type":"tv","name":"Dune: Prophecy","first_air_date":"2024-11-17","poster_path":"/dune-tv.png","backdrop_path":"/dune-tv-bg.png","vote_average":7.5,"vote_count":100},
+{"id":12,"media_type":"person","name":"Dune Example","vote_count":100},
+{"id":99,"media_type":"movie","title":"Dune Example","release_date":"2021-01-01","vote_count":1}
+]}
