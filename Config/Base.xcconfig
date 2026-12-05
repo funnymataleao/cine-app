@@ -5,7 +5,18 @@
 // Signing: override these in Secrets.local.xcconfig.
 DEVELOPMENT_TEAM =
 CINE_BUNDLE_ID = com.example.cine
-CINE_APP_GROUP = group.$(CINE_BUNDLE_ID)
+
+// Top Shelf with posters needs an App Group, which a free Apple ID may not
+// allow. Set CINE_TOP_SHELF = NO to build without it: the Apple TV home screen
+// then shows the static CINÉ banner instead of posters.
+CINE_TOP_SHELF = YES
+CINE_APP_GROUP_YES = group.$(CINE_BUNDLE_ID)
+CINE_APP_GROUP_NO =
+CINE_APP_GROUP = $(CINE_APP_GROUP_$(CINE_TOP_SHELF))
+CINE_APP_ENTITLEMENTS_YES = Config/CineShowcase.entitlements
+CINE_APP_ENTITLEMENTS_NO =
+CINE_TOPSHELF_ENTITLEMENTS_YES = Config/CineTopShelf.entitlements
+CINE_TOPSHELF_ENTITLEMENTS_NO =
 
 // API keys and OAuth clients: empty by default, the matching features stay hidden.
 TMDB_API_KEY =

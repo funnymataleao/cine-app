@@ -1251,7 +1251,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = Config/CineTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(CINE_TOPSHELF_ENTITLEMENTS_$(CINE_TOP_SHELF))";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = TopShelfExtension/Info.plist;
@@ -1273,7 +1273,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = Config/CineTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(CINE_TOPSHELF_ENTITLEMENTS_$(CINE_TOP_SHELF))";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = TopShelfExtension/Info.plist;
@@ -1335,7 +1335,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				CODE_SIGN_ENTITLEMENTS = Config/CineShowcase.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(CINE_APP_ENTITLEMENTS_$(CINE_TOP_SHELF))";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -1395,7 +1395,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				CODE_SIGN_ENTITLEMENTS = Config/CineShowcase.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(CINE_APP_ENTITLEMENTS_$(CINE_TOP_SHELF))";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = Config/Info.plist;
