@@ -2,6 +2,18 @@ import XCTest
 @testable import CineShowcase
 
 final class LibraryTests: XCTestCase {
+    func testLidarrDownloadUsesTotalTracksForUnmonitoredAlbums() {
+        func album(_ files: Int) -> MusicObject {
+            ["id": 42, "monitored": false, "statistics": ["trackCount": 0, "totalTrackCount": 8, "trackFileCount": files]]
+        }
+        let active: MusicObject = ["albumId": 42, "size": 378694220, "sizeleft": 2375680]
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [active]), .downloading(99))
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [["albumId": 42]]), .queued)
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [["albumId": 43]]), .absent)
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(7), queue: []), .absent)
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(8), queue: [active]), .available)
+    }
+
     private func musicRelease(_ id: String, _ reason: String? = nil) throws -> ManagedRelease {
         try XCTUnwrap(ManagedRelease(["guid": id, "indexerId": 1, "title": "Fixture", "protocol": "torrent",
                                       "approved": reason == nil, "rejections": reason.map { [$0] } ?? []]))
