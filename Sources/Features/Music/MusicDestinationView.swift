@@ -205,6 +205,8 @@ struct MusicDestinationView: View {
                     .focused($focus, equals: "more")
                     .accessibilityIdentifier("music.album.more")
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
                 .padding(.leading, MusicRow.numberLeadingInset)
                 .padding(.trailing, MusicRow.listInset)
                 if isAlbum, let status = sourceStatus {
@@ -307,7 +309,8 @@ struct MusicDestinationView: View {
     private var sourceStatus: String? {
         if onDisk { return L("On disk") }
         switch downloadState {
-        case .downloading, .queued: return L("Online while downloading")
+        case .downloading: return downloadState.label
+        case .queued: return L("Online while downloading")
         default: return L("Online · plays via YouTube Music")
         }
     }
@@ -872,7 +875,7 @@ private struct MusicDownloadLabel: View {
     private var title: String {
         switch state {
         case .available: L("On disk")
-        case .downloading: state.label
+        case .downloading(let percent): "\(percent)%"
         case .queued, .requested: L("In queue")
         case .failed: L("Download")
         default: L("Download")
@@ -897,10 +900,10 @@ private struct MusicDownloadLabel: View {
             default:
                 Image(systemName: "plus").font(.system(size: 23, weight: .semibold))
             }
-            Text(title).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).font(.callout.weight(.semibold)).monospacedDigit().lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
+        .accessibilityLabel(state.canAdd || state == .unavailable || state == .available ? title : state.label)
         .foregroundStyle(focused ? Color.black : Color.primary)
         .padding(.horizontal, 28)
         .frame(height: 76)
