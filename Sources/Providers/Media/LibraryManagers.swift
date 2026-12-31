@@ -376,18 +376,7 @@ struct MusicLibraryManager {
             of: #"(?i)\s*[\(\[][^()\[\]]*\b(?:deluxe|expanded|anniversary|special) edition[\)\]]\s*$"#,
             with: "", options: .regularExpression
         )
-        let libraryArtists = try await client.request("api/v1/artist") as? [[String: Any]] ?? []
-        let artistIDs = libraryArtists.filter {
-            MusicCatalogMatch.normalize($0["artistName"] as? String ?? "") == MusicCatalogMatch.normalize(artist)
-        }.compactMap { $0["id"] as? Int }
-        if artistIDs.count == 1, let artistID = artistIDs.first {
-            let albums = try await client.request("api/v1/album", query: [.init(name: "artistId", value: String(artistID))]) as? [[String: Any]] ?? []
-            let local = albums.filter {
-                $0["artistId"] as? Int == artistID && $0["foreignAlbumId"] is String &&
-                MusicCatalogMatch.normalize($0["title"] as? String ?? "") == MusicCatalogMatch.normalize(releaseGroup)
-            }
-            if let match = Self.preferred(local, kind: item.kind) { return match }
-        }
+        if let match = try await localAlbum(artist: artist, releaseGroup: releaseGroup, kind: item.kind) { return match }
 
         if let id = try await MusicArtistInfoService.shared.releaseGroupID(title: releaseGroup, artist: artist, kind: item.kind) {
             try Task.checkCancellation()
@@ -405,25 +394,58 @@ struct MusicLibraryManager {
         return albums.first { $0["foreignAlbumId"] as? String == foreignID }
     }
 
-    private func state(of album: [String: Any]) async -> LibraryState {
-        guard let id = album["id"] as? Int, id > 0 else { return .absent }
-        let stats = album["statistics"] as? [String: Any]
-        let tracks = (stats?["trackCount"] as? Int) ?? 0
-        let files = (stats?["trackFileCount"] as? Int) ?? 0
-        if tracks > 0, files >= tracks { return .available }
-        let queue = (try? await client.request("api/v1/queue/details", query: [.init(name: "albumId", value: String(id))])) as? [[String: Any]] ?? []
-        let matching = queue.filter { $0["albumId"] as? Int == id }
-        let size = matching.compactMap { ($0["size"] as? NSNumber)?.doubleValue }.reduce(0,+)
-        let left = matching.compactMap { ($0["sizeleft"] as? NSNumber)?.doubleValue }.reduce(0,+)
-        if size > 0, size.isFinite, left.isFinite { return .downloading(Int(max(0,min(99, (size-left)/size*100)))) }
-        return album["monitored"] as? Bool == true ? .queued : .absent
+    private func localAlbum(artist: String, releaseGroup: String, kind: MusicItemKind) async throws -> [String: Any]? {
+        let libraryArtists = try await client.request("api/v1/artist") as? [[String: Any]] ?? []
+        let artistIDs = libraryArtists.filter {
+            MusicCatalogMatch.normalize($0["artistName"] as? String ?? "") == MusicCatalogMatch.normalize(artist)
+        }.compactMap { $0["id"] as? Int }
+        if artistIDs.count == 1, let artistID = artistIDs.first {
+            let albums = try await client.request("api/v1/album", query: [.init(name: "artistId", value: String(artistID))]) as? [[String: Any]] ?? []
+            let local = albums.filter {
+                $0["artistId"] as? Int == artistID && $0["foreignAlbumId"] is String &&
+                MusicCatalogMatch.normalize($0["title"] as? String ?? "") == MusicCatalogMatch.normalize(releaseGroup)
+            }
+            if let match = Self.preferred(local, kind: kind) { return match }
+        }
+
+        return nil
     }
 
-    func state(_ item: MusicItem) async throws -> LibraryState {
-        let match = try await lookup(item)
-        guard let foreignID = match["foreignAlbumId"] as? String else { throw LibraryFailure.notFound }
-        if let album = try await existing(foreignID) { return await state(of: album) }
-        return .absent
+    static func downloadState(album: [String: Any], queue: [[String: Any]]) -> LibraryState {
+        guard let id = album["id"] as? Int, id > 0 else { return .absent }
+        let stats = album["statistics"] as? [String: Any]
+        // trackCount counts monitored tracks only. Manually picked albums
+        // can have eight imported files and zero monitored tracks.
+        let tracks = max(stats?["totalTrackCount"] as? Int ?? 0, stats?["trackCount"] as? Int ?? 0)
+        let files = stats?["trackFileCount"] as? Int ?? 0
+        if tracks > 0, files >= tracks { return .available }
+        let matching = queue.filter { $0["albumId"] as? Int == id }
+        guard !matching.isEmpty else { return .absent }
+        var size = 0.0, left = 0.0
+        for row in matching {
+            guard let bytes = (row["size"] as? NSNumber)?.doubleValue, bytes > 0,
+                  let remaining = (row["sizeleft"] as? NSNumber)?.doubleValue, remaining >= 0 else { return .queued }
+            size += bytes
+            left += remaining
+        }
+        guard size.isFinite, left.isFinite else { return .queued }
+        return .downloading(Int(max(0, min(99, (size - left) / size * 100))))
+    }
+
+    func state(albumID: Int) async throws -> LibraryState {
+        guard let album = try await client.request("api/v1/album/\(albumID)") as? [String: Any],
+              album["id"] as? Int == albumID else { throw TorrentFailure.invalidResponse }
+        if Self.downloadState(album: album, queue: []) == .available { return .available }
+        guard let queue = try await client.request("api/v1/queue/details", query: [.init(name: "albumId", value: String(albumID))]) as? [[String: Any]]
+        else { throw TorrentFailure.invalidResponse }
+        return Self.downloadState(album: album, queue: queue)
+    }
+
+    func localID(_ item: MusicItem) async throws -> Int? {
+        guard let title = Self.albumTitle(item) else { return nil }
+        let artist = MusicCatalogMatch.artist(item)
+        guard !artist.isEmpty else { return nil }
+        return try await localAlbum(artist: artist, releaseGroup: title, kind: item.kind)?["id"] as? Int
     }
 
     func prepare(_ item: MusicItem) async throws -> [String: Any] {
