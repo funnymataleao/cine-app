@@ -114,8 +114,9 @@ struct NavigationRailPanel: View, Equatable {
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: isOpen)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: showsCollapsed)
         .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.movementDidFailNotification)) { note in
-            // Right inside the open rail has nowhere to go (content is disabled): close.
-            guard isOpen, focused != nil || miniFocus != nil,
+            // Only a section can dismiss the rail with Right. A swipe can
+            // also report a failed move after landing on the last control.
+            guard isOpen, focused != nil, miniFocus == nil,
                   let context = note.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext,
                   context.focusHeading.contains(.right) else { return }
             close(selection)
@@ -271,6 +272,15 @@ struct NavigationRailPanel: View, Equatable {
             .focusSection()
         }
         .padding(.bottom, 4)
+        .onChange(of: miniFocus) { previous, current in
+            // Enter on Play/Pause, even if tvOS targets the large cover or
+            // remembers a side button. Up from the controls still opens focus
+            // on the cover, where Select brings up Now Playing.
+            guard let current, current != "play", !UIAccessibility.isVoiceOverRunning else { return }
+            if previous == nil || previous == "art" {
+                miniFocus = "play"
+            }
+        }
     }
 
     private func miniControl(_ id: String, symbol: String, label: String, main: Bool = false, action: @escaping () -> Void) -> some View {
