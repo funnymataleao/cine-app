@@ -372,7 +372,7 @@ struct MusicHomeCard: View, Equatable {
                alignment: .top)
     }
 
-    /// YouTube Music card line: «Album • Artist», «Playlist • …», «Song • Artist».
+    /// YouTube Music card line: «Album • Artist», «Playlist • …», a song: its artist.
     var subtitle: String { Self.subtitle(item) }
 
     static func subtitle(_ item: MusicItem) -> String {
@@ -383,8 +383,8 @@ struct MusicHomeCard: View, Equatable {
         case .song, .video:
             let artist = MusicCatalogMatch.artist(item)
             let name = artist.isEmpty ? (parts.first ?? "") : artist
-            let type = L(item.kind == .video ? "Video" : "Song")
-            return name.isEmpty ? type : type + " • " + name
+            // Title above, artist here: no «Song» / «Video» type word.
+            return name
         case .album, .single:
             if typed || item.subtitle.isEmpty { return item.subtitle }
             return L(item.kind == .single ? "Single" : "Album") + " • " + item.subtitle

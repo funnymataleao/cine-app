@@ -305,7 +305,24 @@ enum MusicParser {
                                shelves: feed(root, artistPage: true).shelves, radioVideoId: string(radio["videoId"]), description: description)
     }
     static func radio(_ root: Any?, recommendationsOnly: Bool = false) -> (tracks: [MusicItem], continuation: String?) {
+        // A wrapper pairs a clip with its audio song (counterpart): keep the
+        // song (ATV, square album cover) and skip the other side.
+        var skipped = Set<String>()
+        for wrapper in values(root, named: "playlistPanelVideoWrapperRenderer") {
+            let sides = ([path(wrapper, "primaryRenderer", "playlistPanelVideoRenderer")] +
+                         array(path(wrapper, "counterpart")).map { path($0, "counterpartRenderer", "playlistPanelVideoRenderer") })
+                .compactMap { $0 }
+            func type(_ side: Any) -> String {
+                string(path(side, "navigationEndpoint", "watchEndpoint", "watchEndpointMusicSupportedConfigs",
+                            "watchEndpointMusicConfig", "musicVideoType")) ?? ""
+            }
+            let keep = sides.firstIndex { type($0) == "MUSIC_VIDEO_TYPE_ATV" } ?? 0
+            for (index, side) in sides.enumerated() where index != keep {
+                if let id = string(object(side)["videoId"]) { skipped.insert(id) }
+            }
+        }
         let tracks = values(root, named: "playlistPanelVideoRenderer").compactMap { raw -> MusicItem? in
+            if let id = string(object(raw)["videoId"]), skipped.contains(id) { return nil }
             guard let track = item(["playlistPanelVideoRenderer": raw]) else { return nil }
             if recommendationsOnly {
                 let endpoint = path(raw, "navigationEndpoint", "watchEndpoint")

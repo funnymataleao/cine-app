@@ -1,0 +1,18 @@
+{"contents":{"playlistPanelRenderer":{"contents":[
+ {"playlistPanelVideoWrapperRenderer":{
+   "primaryRenderer":{"playlistPanelVideoRenderer":{"videoId":"clip1","title":{"runs":[{"text":"Lose Yourself (Official Video)"}]},
+     "longBylineText":{"runs":[{"text":"Fantastic Negrita","navigationEndpoint":{"browseEndpoint":{"browseId":"UCfn","browseEndpointContextSupportConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}]},
+     "lengthText":{"runs":[{"text":"4:01"}]},
+     "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/clip1/hqdefault.jpg","width":480,"height":360}]},
+     "navigationEndpoint":{"watchEndpoint":{"videoId":"clip1","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_OMV"}}}}}},
+   "counterpart":[{"counterpartRenderer":{"playlistPanelVideoRenderer":{"videoId":"song1","title":{"runs":[{"text":"Lose Yourself"}]},
+     "longBylineText":{"runs":[{"text":"Fantastic Negrita","navigationEndpoint":{"browseEndpoint":{"browseId":"UCfn","browseEndpointContextSupportConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}]},
+     "lengthText":{"runs":[{"text":"4:01"}]},
+     "thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/song1=w544-h544","width":544,"height":544}]},
+     "navigationEndpoint":{"watchEndpoint":{"videoId":"song1","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_ATV"}}}}}}}]}},
+ {"playlistPanelVideoRenderer":{"videoId":"ugc1","title":{"runs":[{"text":"Live at a bar"}]},
+   "longBylineText":{"runs":[{"text":"Someone"}]},
+   "lengthText":{"runs":[{"text":"3:00"}]},
+   "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/ugc1/hqdefault.jpg","width":480,"height":360}]},
+   "navigationEndpoint":{"watchEndpoint":{"videoId":"ugc1","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_UGC"}}}}}}
+]}}}

@@ -5,6 +5,8 @@ struct LyricLine: Codable, Equatable, Sendable {
     let text: String
     /// Start of every word, only for word-synced (enhanced LRC) lyrics.
     var wordTimes: [TimeInterval]? = nil
+    /// End of the sung line when the source gives it (YouTube Music cue ranges).
+    var end: TimeInterval? = nil
 }
 
 enum TrackLyrics: Codable, Equatable, Sendable {
@@ -23,6 +25,34 @@ enum YouTubeLyricsParser {
                    id.hasPrefix("MPLYt") { return id }
             }
         }
+        return nil
+    }
+
+    /// Timed lyrics of the Android YouTube Music app: one cue range per line,
+    /// timed against the very audio YouTube streams. «♪» marks a pause.
+    static func parseTimed(_ root: Any?) -> TrackLyrics {
+        guard let raw = MusicParser.values(root, named: "timedLyricsData").first as? [Any], !raw.isEmpty else { return .unavailable }
+        var lines: [LyricLine] = []
+        var untimed: [String] = []
+        for entry in raw {
+            let object = MusicParser.object(entry)
+            let text = (MusicParser.string(object["lyricLine"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            untimed.append(text)
+            guard let start = milliseconds(MusicParser.path(object, "cueRange", "startTimeMilliseconds")) else { continue }
+            let end = milliseconds(MusicParser.path(object, "cueRange", "endTimeMilliseconds"))
+            let sung = text.allSatisfy { "♪♫♬ ".contains($0) } ? "" : text
+            lines.append(LyricLine(time: start, text: sung, end: end))
+        }
+        if lines.count == raw.count, lines.contains(where: { !$0.text.isEmpty }) {
+            return .synced(lines.sorted { $0.time < $1.time })
+        }
+        let text = untimed.filter { !$0.isEmpty }.joined(separator: "\n")
+        return text.isEmpty ? .unavailable : .youtube(text, source: "YouTube Music")
+    }
+
+    private static func milliseconds(_ value: Any?) -> TimeInterval? {
+        if let string = value as? String, let number = Double(string) { return number / 1000 }
+        if let number = value as? NSNumber { return number.doubleValue / 1000 }
         return nil
     }
 
@@ -181,7 +211,7 @@ enum LyricsMatch {
 actor LyricsClient {
     static let shared = LyricsClient()
     private struct Entry: Codable { let version: Int; let date: Date; let result: TrackLyrics }
-    private let cacheVersion = 3
+    private let cacheVersion = 4
     private var memory: [String: Entry] = [:]
     private let directory: URL
     private let session: URLSession
@@ -209,20 +239,21 @@ actor LyricsClient {
         var lrc: TrackLyrics = .unavailable
         var lookupError: Error?
         let canMatchDuration = duration > 0 && duration.isFinite
+        // YouTube Music's own timed lyrics come first: they are timed against
+        // the exact audio we play, unlike LRCLIB entries for other releases.
+        var yt: TrackLyrics = .unavailable
+        do {
+            yt = try await youtube.lyrics(for: item.id)
+        } catch {
+            try Task.checkCancellation()
+            lookupError = error
+        }
+        if case .synced = yt {
+            return store(yt, item: item, path: path)
+        }
         if canMatchDuration {
             do {
                 lrc = try await lrclib(for: item, duration: duration)
-            } catch {
-                try Task.checkCancellation()
-                lookupError = error
-            }
-        }
-        var yt: TrackLyrics = .unavailable
-        if case .synced = lrc {
-            // Timed lyrics always win; no need to query the second provider.
-        } else {
-            do {
-                yt = try await youtube.lyrics(for: item.id)
             } catch {
                 try Task.checkCancellation()
                 lookupError = lookupError ?? error
@@ -237,6 +268,10 @@ actor LyricsClient {
         }
         // Missing duration is temporary; don't cache a lower-priority result yet.
         guard canMatchDuration else { return result }
+        return store(result, item: item, path: path)
+    }
+
+    private func store(_ result: TrackLyrics, item: MusicItem, path: URL) -> TrackLyrics {
         let entry = Entry(version: cacheVersion, date: Date(), result: result)
         memory[item.id] = entry
         if memory.count > 256, let oldest = memory.min(by: { $0.value.date < $1.value.date })?.key { memory.removeValue(forKey: oldest) }
@@ -290,7 +325,7 @@ actor LyricsClient {
         parts.queryItems = query
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, timeoutInterval: 12)
-        request.setValue(AppIdentity.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("CINE (https://github.com/funnymataleao/cine-app)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http.statusCode)
@@ -341,7 +376,8 @@ struct LyricsTimeline: Sendable {
         // Words are sung in roughly 0.1 s per character, not spread over the
         // whole gap to the next line (which often includes an instrumental).
         let characters = Double(words[line].reduce(0) { $0 + $1.count })
-        let sung = starts.isEmpty ? gap : min(gap, max(1.2, characters * 0.1))
+        let cue = lines[line].end.map { $0 - lines[line].time }.flatMap { $0 > 0.2 ? $0 : nil }
+        let sung = starts.isEmpty ? gap : min(gap, cue ?? max(1.2, characters * 0.1))
         let fraction = min(1, max(0, (time - lines[line].time) / sung))
         var low = 0, high = starts.count
         while low < high {

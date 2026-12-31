@@ -99,6 +99,9 @@ struct MusicNowPlayingView: View {
                         }
                     }
                     .frame(width: 540, alignment: .leading)
+                    // Same place as the album page's player (MusicLayout.playerTop):
+                    // equal space above the cover and below the controls.
+                    .padding(.top, MusicLayout.playerTop)
                     .frame(maxHeight: .infinity, alignment: .topLeading)
                     .focusSection()
                     VStack(alignment: .leading, spacing: 28) {
@@ -108,7 +111,7 @@ struct MusicNowPlayingView: View {
                         } else if showOptions {
                             ScrollView { options }
                         } else if displayingLyrics {
-                            MusicLyricsColumn(lyrics: hasLyrics ? lyrics : .unavailable, clock: player.clock,
+                            MusicLyricsColumn(lyrics: hasLyrics ? lyrics : .unavailable, item: item, clock: player.clock,
                                               duration: player.duration > 0 ? player.duration : lyricsDuration,
                                               focus: $focus, seek: { player.seek(to: $0) })
                                 .id(item.id)
@@ -117,10 +120,11 @@ struct MusicNowPlayingView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .focusSection()
                     .disabled(scrubbing)
                     .accessibilityHidden(scrubbing)
                 }
-                .padding(EdgeInsets(top: 128, leading: 120, bottom: 0, trailing: 120))
+                .padding(EdgeInsets(top: MusicLayout.contentTop, leading: 120, bottom: 0, trailing: 120))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .ignoresSafeArea()
                 .environment(\.musicArtworkActive, true)
@@ -180,8 +184,16 @@ struct MusicNowPlayingView: View {
             }
             #endif
         }
-        .onChange(of: focus) { _, value in
+        .onChange(of: focus) { old, value in
             if let value { lastControlFocus = value }
+            if let old, Self.transportKeys.contains(old), let value, value.hasPrefix("track-"),
+               value != "track-\(player.index)", player.queue.indices.contains(player.index) {
+                redirectFocus(to: "track-\(player.index)", fallback: value)
+            }
+        }
+        .onChange(of: MusicIdleMonitor.shared.showing) { _, showing in
+            // Back from the screensaver: the player again, on Play/Pause.
+            if !showing { focusSoon("play") }
         }
         .onChange(of: displayingLyrics) { _, showing in
             // The focused view disappears when the column switches; move focus
@@ -192,6 +204,9 @@ struct MusicNowPlayingView: View {
             if !showing, MusicLyricsFocus.isLine(was) { focusSoon("tab-queue") }
         }
         .onChange(of: player.current?.id) { _, _ in
+            // Every new track opens on its lyrics (the queue only on request);
+            // without lyrics the column falls back to the queue by itself.
+            if !prefersLyrics { selectLyrics(true) }
             // A new track rebuilds the lyrics column; keep focus on the tabs.
             if MusicLyricsFocus.isLine(focus ?? lastControlFocus), !scrubbing { focusSoon(MusicLyricsFocus.tab) }
         }
@@ -205,6 +220,9 @@ struct MusicNowPlayingView: View {
                 lyrics = result
                 lyricsTrackID = item.id
                 lyricsResolvedDuration = duration
+                // A track with lyrics opens on the Lyrics tab, even after «Queue»
+                // was picked for an earlier track (it stayed for the session).
+                if result != .unavailable, !prefersLyrics { selectLyrics(true) }
                 #if DEBUG
                 if ProcessInfo.processInfo.environment["CINE_LYRICS_TEST_QUERY"] != nil {
                     let mode: String
@@ -258,6 +276,18 @@ struct MusicNowPlayingView: View {
         showOptions = false
         choosingPlaylist = false
         creatingPlaylist = false
+    }
+
+    /// Move focus after the current focus update has finished (setting it
+    /// inside the update can drop it to nothing); if the target is not on
+    /// screen, stay where the system put it.
+    private func redirectFocus(to key: String, fallback: String) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(30))
+            focus = key
+            try? await Task.sleep(for: .milliseconds(80))
+            if focus == nil { focus = fallback }
+        }
     }
 
     private func focusSoon(_ key: String) {
@@ -358,6 +388,7 @@ struct MusicNowPlayingView: View {
                 }
                 .padding(.trailing, -18)
             }
+            .onMoveCommand { if $0 == .up { focus = "tab-queue" } }
             .font(.system(size: 24))
             .foregroundStyle(.white.opacity(0.68))
             .padding(.top, 8)

@@ -284,8 +284,32 @@ actor YTMusicClient {
                                               "enablePersistentPlaylistPanel": true], region: "US")
         guard let browseID = YouTubeLyricsParser.browseID(next) else { return .unavailable }
         try Task.checkCancellation()
+        if let timed = try? await androidBrowse(browseID) {
+            let lyrics = YouTubeLyricsParser.parseTimed(timed)
+            if lyrics != .unavailable { return lyrics }
+        }
+        try Task.checkCancellation()
         let root = try await request("browse", ["browseId": browseID], region: "US")
         return YouTubeLyricsParser.parse(root)
+    }
+
+    /// The lyrics tab as the Android app sees it: only that client gets line
+    /// timestamps (same approach as ytmusicapi's get_lyrics(timestamps=True)).
+    private func androidBrowse(_ browseID: String) async throws -> MusicObject {
+        guard let url = URL(string: "https://music.youtube.com/youtubei/v1/browse?alt=json") else { throw MusicError.network }
+        let body: MusicObject = ["context": ["client": ["clientName": "ANDROID_MUSIC", "clientVersion": "7.21.50",
+                                                        "hl": "en", "gl": "US"] as MusicObject, "user": MusicObject()] as MusicObject,
+                                 "browseId": browseID]
+        var req = URLRequest(url: url, timeoutInterval: 12)
+        req.httpMethod = "POST"
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MusicError.network }
+        let json = MusicParser.object(try JSONSerialization.jsonObject(with: data))
+        guard !json.isEmpty else { throw MusicError.parse }
+        return json
     }
 
     func radio(for videoId: String, playlistId: String? = nil) async throws -> (tracks: [MusicItem], continuation: String?) {

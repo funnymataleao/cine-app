@@ -11,6 +11,8 @@ packages:
   KSPlayer:
     url: https://github.com/kingslay/KSPlayer.git
     revision: c901ae52801d3fc33901b11f57955ca9815d4aae
+  WhisperBinary:
+    path: Packages/WhisperBinary
 targets:
   CineShowcase:
     type: application
@@ -50,6 +52,8 @@ targets:
         embed: true
       - package: KSPlayer
         product: KSPlayerUI
+      - package: WhisperBinary
+        product: WhisperBinary
     sources:
       - path: Sources
       - path: Tests/CineTests/Fixtures

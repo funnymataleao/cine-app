@@ -29,6 +29,11 @@ struct MusicDestinationView: View {
     @State private var downloadItem: MusicItem?
     @State private var downloadLookup: Task<Void, Never>?
     @FocusState private var focus: String?
+    /// «Lyrics» on the album page swaps the track list for the lyrics in place:
+    /// same header, same player, nothing else on screen changes.
+    @State private var showingLyrics = false
+    @State private var inlineLyrics: TrackLyrics = .unavailable
+    @State private var inlineLyricsTrack: String?
     @Namespace private var collectionFocus
 
     init(item: MusicItem, profileID: UUID, client: YTMusicClient, select: @escaping (MusicItem) -> Void, showPlayer: @escaping () -> Void, initialCollection: MusicCollectionPage? = nil, initialArtistAlbums: [MusicItem] = [], initialArtistTracks: [MusicItem] = [], televisionLibrary: Bool = false) {
@@ -130,6 +135,9 @@ struct MusicDestinationView: View {
 
     private func collectionContent(_ page: MusicCollectionPage) -> some View {
         let activeID = player.current?.id
+        // This page's tracks are the playing queue: «Listen» becomes Pause.
+        let playingHere = activeID.map { id in page.tracks.contains { $0.id == id } } ?? false
+        let playingNow = playingHere && player.isPlaying
         // Board 9: cover 540 at x 120, text column from x 780.
         return HStack(alignment: .top, spacing: 120) {
             VStack(alignment: .leading, spacing: 0) {
@@ -141,6 +149,7 @@ struct MusicDestinationView: View {
                     .padding(.top, 56)
             }
             .frame(width: 540, alignment: .leading)
+            .padding(.top, MusicLayout.playerTop)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .focusSection()
             VStack(alignment: .leading, spacing: 20) {
@@ -148,8 +157,13 @@ struct MusicDestinationView: View {
                     .padding(.leading, MusicRow.numberLeadingInset)
                     .padding(.trailing, MusicRow.listInset)
                 HStack(spacing: 20) {
-                    MusicActionButton(title: L("Listen"), symbol: "play.fill") {
-                        play(page, at: 0, shuffled: false)
+                    MusicActionButton(title: L(playingNow ? "Pause" : "Listen"), symbol: playingNow ? "pause.fill" : "play.fill") {
+                        if playingHere {
+                            player.togglePlayPause()
+                        } else {
+                            play(page, at: 0, shuffled: false)
+                            focusPlayer()
+                        }
                     }
                     .focused($focus, equals: "play")
                     .prefersDefaultFocus(true, in: collectionFocus)
@@ -160,6 +174,7 @@ struct MusicDestinationView: View {
                     }
                     MusicActionButton(title: L("Shuffle"), symbol: "shuffle") {
                         play(page, at: 0, shuffled: true)
+                        focusPlayer()
                     }
                     .focused($focus, equals: "shuffle")
                     .accessibilityIdentifier("music.album.shuffle")
@@ -176,7 +191,7 @@ struct MusicDestinationView: View {
                         .accessibilityIdentifier("music.album.download")
                     }
                     Spacer(minLength: 0)
-                    MusicAlbumFavoriteButton(saved: false, symbol: "quote.bubble") {
+                    MusicAlbumFavoriteButton(saved: false, symbol: showingLyrics ? "quote.bubble.fill" : "quote.bubble") {
                         showLyrics(page)
                     }
                     .accessibilityLabel(L("Lyrics"))
@@ -201,6 +216,17 @@ struct MusicDestinationView: View {
                     .foregroundStyle(.secondary)
                     .padding(.leading, MusicRow.numberLeadingInset)
                 }
+                let lyricsReady = inlineLyricsTrack != nil && inlineLyricsTrack == player.current?.id
+                if showingLyrics && playingHere && !(lyricsReady && inlineLyrics == .unavailable) {
+                    MusicLyricsColumn(lyrics: lyricsReady ? inlineLyrics : .unavailable, item: player.current, clock: player.clock,
+                                      duration: inlineLyricsDuration, focus: $focus, seek: { player.seek(to: $0) })
+                        .id(player.current?.id)
+                        .padding(.leading, MusicRow.numberLeadingInset)
+                        .padding(.top, 12)
+                        .frame(maxHeight: .infinity)
+                        .layoutPriority(1)
+                } else {
+                ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(page.tracks.enumerated(), id: \.offset) { index, track in
@@ -208,6 +234,7 @@ struct MusicDestinationView: View {
                                      menuLanguage: Localizer.language, openRelated: select) {
                                 play(page, at: index, shuffled: false)
                             }
+                            .id("track-" + String(index))
                         }
                     }
                     .padding(.horizontal, MusicRow.listInset + 48)
@@ -225,13 +252,31 @@ struct MusicDestinationView: View {
                 .layoutPriority(1)
                 .musicBackToTop()
                 .focusSection()
+                // The playing track stays in view as the queue moves on, unless
+                // focus is in the list (then the list is the user's to scroll).
+                .onChange(of: playingHere ? activeID : nil, initial: true) { _, id in
+                    guard let id, focus != nil,
+                          let index = page.tracks.firstIndex(where: { $0.id == id }) else { return }
+                    withAnimation(.easeInOut(duration: 0.3)) { reader.scrollTo("track-" + String(index), anchor: .center) }
+                }
+                }
+                }
             }
             .frame(width: 1020)
             .disabled(scrubbing)
             .accessibilityHidden(scrubbing)
         }
-        .onExitCommand(perform: scrubbing ? { scrubbing = false; focus = "inlinePlay" } : nil)
-        .padding(EdgeInsets(top: 128, leading: 120, bottom: 0, trailing: 120))
+        .onExitCommand(perform: scrubbing ? { scrubbing = false; focus = "inlinePlay" }
+                       : (showingLyrics ? { showingLyrics = false } : nil))
+        .task(id: showingLyrics ? inlineLyricsKey : "") {
+            guard showingLyrics, let item = player.current else { return }
+            if inlineLyricsTrack == item.id, inlineLyrics != .unavailable { return }
+            let result = (try? await LyricsClient.shared.lyrics(for: item, duration: inlineLyricsDuration)) ?? .unavailable
+            guard !Task.isCancelled, player.current?.id == item.id else { return }
+            inlineLyrics = result
+            inlineLyricsTrack = item.id
+        }
+        .padding(EdgeInsets(top: MusicLayout.contentTop, leading: 120, bottom: 0, trailing: 120))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .focusScope(collectionFocus)
         .defaultFocus($focus, "play")
@@ -249,6 +294,14 @@ struct MusicDestinationView: View {
         .onDisappear { downloadLookup?.cancel() }
     }
 
+    /// After Listen / Shuffle: focus goes to the player's Play/Pause on the left.
+    private func focusPlayer() {
+        Task { @MainActor in
+            await Task.yield()
+            focus = "inlinePlay"
+        }
+    }
+
     private var isAlbum: Bool { item.kind == .album || item.kind == .single }
     private var onDisk: Bool { MusicDiskIndex.shared.contains(item) || (collection.map { MusicDiskIndex.shared.contains($0.item) } ?? false) }
     private var sourceStatus: String? {
@@ -262,7 +315,14 @@ struct MusicDestinationView: View {
     private func showLyrics(_ page: MusicCollectionPage) {
         let playing = player.current.map { track in page.tracks.contains { $0.id == track.id } } ?? false
         if !playing { play(page, at: 0, shuffled: false) }
-        showPlayer()
+        showingLyrics.toggle()
+    }
+
+    private var inlineLyricsDuration: TimeInterval {
+        player.current?.duration.flatMap { $0 > 0 ? $0 : nil } ?? player.duration
+    }
+    private var inlineLyricsKey: String {
+        (player.current?.id ?? "") + ":" + String(Int(inlineLyricsDuration.rounded()))
     }
 
     private func startDownload(_ album: MusicItem) {
@@ -311,12 +371,10 @@ struct MusicDestinationView: View {
                                 Button {
                                     select(MusicItem(id: id, kind: .artist, title: artist.name, subtitle: "", artists: [], album: nil, thumbnail: nil, duration: nil, explicit: false, playlistId: nil))
                                 } label: {
-                                    Text(artist.name)
-                                        .font(.system(size: 31, weight: .semibold))
-                                        .foregroundStyle(Color.primary)
-                                        .lineLimit(1)
+                                    MusicArtistLinkLabel(name: artist.name)
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(LabelOnlyButtonStyle())
+                                .focusEffectDisabled()
                             } else {
                                 Text(artist.name).font(.system(size: 31, weight: .semibold)).lineLimit(1)
                             }
@@ -965,5 +1023,32 @@ struct MusicSongGridRow: View {
             .shadow(color: .black.opacity(focused ? 0.3 : 0), radius: 16, y: 10)
             .animation(.easeOut(duration: 0.16), value: focused)
         }
+    }
+}
+
+enum MusicLayout {
+    /// Top of the right column (album page and Now Playing): the first line
+    /// («ALBUM · 2026», «NOW PLAYING») is level with the top of the navigation
+    /// pill, so the list and the lyrics get the whole height below it.
+    static let contentTop: CGFloat = Theme.Spacing.chrome
+    /// The player column (cover + controls) stays where it was: this much
+    /// below the content top.
+    static let playerTop: CGFloat = 128
+}
+
+/// Artist name under the album title: white capsule with dark text on focus,
+/// like the other text links, so focus never looks lost.
+private struct MusicArtistLinkLabel: View {
+    let name: String
+    @Environment(\.isFocused) private var focused
+    var body: some View {
+        Text(name)
+            .font(.system(size: 31, weight: .semibold))
+            .foregroundStyle(focused ? Color.black : Color.primary)
+            .lineLimit(1)
+            .padding(.horizontal, focused ? 18 : 0)
+            .padding(.vertical, 4)
+            .background { Capsule().fill(.white).opacity(focused ? 1 : 0) }
+            .animation(.smooth(duration: 0.18), value: focused)
     }
 }

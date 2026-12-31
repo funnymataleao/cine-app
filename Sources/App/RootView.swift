@@ -203,7 +203,7 @@ private struct ProfileTabs: View {
                                topShelfLink: topShelfLink, onTopShelfLinkHandled: { topShelfLink = nil },
                                focusRelay: homeFocusRelay, control: homeFocusControl)
                 .id(language)
-                .opacity(selection == .home ? 1 : 0)
+                .opacity(selection == .home && !showingMusicPlayer ? 1 : 0)
                 .disabled(selection != .home || railOpen || showingMusicPlayer)
                 .accessibilityHidden(selection != .home || railOpen || showingMusicPlayer)
             }
@@ -223,7 +223,7 @@ private struct ProfileTabs: View {
                                MusicPlayer.shared.historyKey = MusicShelfStore.recentKey(profile.id)
                                showingMusicPlayer = true
                            })
-                    .opacity(selection == .search ? 1 : 0)
+                    .opacity(selection == .search && !showingMusicPlayer ? 1 : 0)
                     .disabled(selection != .search || railOpen || showingMusicPlayer)
                     .accessibilityHidden(selection != .search || railOpen || showingMusicPlayer)
             }
@@ -237,6 +237,7 @@ private struct ProfileTabs: View {
                     .equatable()
                     .id(profile.id)
                     .environment(\.musicArtworkActive, !showingMusicPlayer && !railOpen)
+                    .opacity(showingMusicPlayer ? 0 : 1)
                     .disabled(railOpen || showingMusicPlayer)
                     .accessibilityHidden(showingMusicPlayer)
             }
@@ -244,6 +245,7 @@ private struct ProfileTabs: View {
                 SettingsView(store: store, language: language, onSwitch: { switching = true },
                              openNavigation: railOpen || switching || showingLanguage ? nil : { setRailOpen(true) },
                              showingLanguage: $showingLanguage, startRow: settingsStart, startPath: settingsPath)
+                    .opacity(showingMusicPlayer ? 0 : 1)
                     .disabled(railOpen || showingMusicPlayer)
                     .accessibilityHidden(showingMusicPlayer)
             }
@@ -254,15 +256,18 @@ private struct ProfileTabs: View {
                                         selection = .music
                                         showingMusicPlayer = false
                                     })
-                    .background(Theme.pageBackground.ignoresSafeArea())
+                    // No fill of its own: the sections under it are hidden, so the
+                    // player sits on the same system background as Home and Settings.
                     .focusSection()
             }
-            if !showingMusicPlayer {
+            // The collapsed navigation pill stays on screen over the player too
+            // (same chrome as the album page), but cannot take focus there.
+            Group {
                 NavigationRail(selection: $selection, isOpen: Binding(get: { railOpen }, set: setRailOpen),
-                           reachable: (railReachable && selection == .home && lastHomeKind == .hero && !arrivingInHero) ||
+                           reachable: !showingMusicPlayer && ((railReachable && selection == .home && lastHomeKind == .hero && !arrivingInHero) ||
                                (selection == .music && (MusicChromeFocus.shared.navReachable || MusicChromeFocus.shared.libraryTop ||
                                 (MusicChromeFocus.shared.atHome &&
-                                 (MusicChromeFocus.shared.heroFocused || MusicChromeFocus.shared.pillFocused)))),
+                                 (MusicChromeFocus.shared.heroFocused || MusicChromeFocus.shared.pillFocused))))),
                            showsCollapsed: showsCollapsedRail,
                            profile: store.active,
                            openMusicPlayer: {
@@ -271,10 +276,16 @@ private struct ProfileTabs: View {
                            })
             }
         }
+        // While the screensaver is up nothing under it keeps focus: the
+        // screensaver takes it, so every press closes it first.
+        .disabled(MusicIdleMonitor.shared.showing && MusicPlayer.shared.current != nil)
+        // Hidden under it too: the screensaver has no fill of its own, so the
+        // shared app background shows, never the page.
+        .opacity(MusicIdleMonitor.shared.showing && MusicPlayer.shared.current != nil ? 0 : 1)
         .background(MusicIdleInstaller().frame(width: 0, height: 0))
         .overlay {
             if MusicIdleMonitor.shared.showing, let item = MusicPlayer.shared.current {
-                MusicIdleScreen(item: item)
+                MusicIdleOverlay(item: item)
                     .transition(.opacity)
             }
         }

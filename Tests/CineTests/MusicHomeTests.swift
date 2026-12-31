@@ -321,4 +321,39 @@ final class MusicHomeTests: XCTestCase {
                      release("s", "Me", kind: .single, title: "Song")]
         XCTAssertEqual(MusicHomeStructure.releases(items, seeds: ["Me"], related: []).map(\.id), ["a"])
     }
+
+    // MARK: No clips on the home
+
+    func testRadioKeepsTheAudioCounterpartOfAClip() throws {
+        let tracks = MusicParser.radio(try fixture("radio-counterparts")).tracks
+        XCTAssertFalse(tracks.contains { $0.id == "clip1" })
+        let song = try XCTUnwrap(tracks.first { $0.id == "song1" })
+        XCTAssertEqual(song.kind, .song)
+        XCTAssertTrue(MusicCatalogMatch.isMusicCover(song))
+    }
+
+    func testDailyShelfHasNoVideosAndRefillsToTwenty() throws {
+        func track(_ id: String, kind: MusicItemKind, cover: String, type: String?) -> MusicItem {
+            var item = MusicItem(id: id, kind: kind, title: "T " + id, subtitle: "Video • Fantastic Negrita",
+                                 artists: [MusicArtistRef(id: "UCfn", name: "Fantastic Negrita")], album: nil,
+                                 thumbnail: URL(string: cover), duration: 200, explicit: false, playlistId: nil)
+            item.musicVideoType = type
+            return item
+        }
+        let video = track("v", kind: .video, cover: "https://i.ytimg.com/vi/v/hqdefault.jpg", type: "MUSIC_VIDEO_TYPE_OMV")
+        let frame = track("f", kind: .song, cover: "https://i.ytimg.com/vi/f/hqdefault.jpg", type: "MUSIC_VIDEO_TYPE_ATV")
+        let songs = (0..<25).map { track("s\($0)", kind: .song, cover: "https://lh3.googleusercontent.com/s\($0)=w544", type: "MUSIC_VIDEO_TYPE_ATV") }
+        var own = MusicHomeStructure.Own()
+        own.daily = [video, frame] + songs
+        let shelf = try XCTUnwrap(MusicHomeStructure.arrange(youtube: [], own: own).first { $0.key == MusicHomeStructure.key("daily") })
+        XCTAssertEqual(shelf.items.count, MusicHomeMetrics.cardRowLimit)
+        XCTAssertFalse(shelf.items.contains { $0.kind == .video || $0.id == "f" })
+        XCTAssertEqual(shelf.items.first?.id, "s0")
+        // Caption: the artist only, no «Song» / «Video» word.
+        XCTAssertEqual(MusicHomeCard.subtitle(songs[0]), "Fantastic Negrita")
+    }
+
+    func testComposedHomeCacheIsVersioned() {
+        XCTAssertTrue(MusicComposedHome.key(UUID()).hasPrefix("music.home.composed.v3."))
+    }
 }

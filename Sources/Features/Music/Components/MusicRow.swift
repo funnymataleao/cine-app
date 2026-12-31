@@ -104,6 +104,10 @@ private struct MusicQueueRowLabel: View {
                 }
             }
             Spacer(minLength: 12)
+            if active {
+                MusicNowPlayingIndicator(size: 22)
+                    .foregroundStyle(focused ? Color.black.opacity(0.55) : Color.primary)
+            }
             if item.explicit { Image(systemName: "e.square.fill").foregroundStyle(.secondary) }
             Text(musicTime(item.duration ?? 0))
                 .font(.system(size: 25).monospacedDigit())
@@ -111,12 +115,7 @@ private struct MusicQueueRowLabel: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 84)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.white)
-                .opacity(focused ? 1 : 0)
-                .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
-        }
+        .background { MusicRowPlate(focused: focused, active: active) }
         .scaleEffect(focused ? 1.02 : 1)
         .animation(.easeOut(duration: 0.15), value: focused)
         .contentShape(.rect(cornerRadius: 18))
@@ -133,10 +132,15 @@ private struct MusicRowLabel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(active ? "▶" : String(number))
-                .font(.system(size: 24).monospacedDigit())
-                .foregroundStyle(focused ? Color.black.opacity(0.55) : (active ? Color.primary : Color.secondary))
-                .frame(width: numberWidth, alignment: .leading)
+            Group {
+                if active {
+                    MusicNowPlayingIndicator(size: 22)
+                } else {
+                    Text(String(number)).font(.system(size: 24).monospacedDigit())
+                }
+            }
+            .foregroundStyle(focused ? Color.black.opacity(0.55) : (active ? Color.primary : Color.secondary))
+            .frame(width: numberWidth, alignment: .leading)
             if showsArtwork {
                 MusicArtwork(item: item, size: 116)
                     .frame(width: 58, height: 58)
@@ -155,12 +159,7 @@ private struct MusicRowLabel: View {
         }
         .padding(.horizontal, MusicRow.rowInset)
         .frame(height: 72)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.white)
-                .opacity(focused ? 1 : 0)
-                .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
-        }
+        .background { MusicRowPlate(focused: focused, active: active) }
         .scaleEffect(focused ? 1.02 : 1)
         .animation(.easeOut(duration: 0.15), value: focused)
         .contentShape(.rect(cornerRadius: 18))
@@ -172,4 +171,30 @@ func musicTime(_ value: TimeInterval) -> String {
     guard value.isFinite, value >= 0 else { return "0:00" }
     let seconds = Int(value)
     return String(format: "%d:%02d", seconds / 60, seconds % 60)
+}
+
+/// Behind a track row: the white focus platter only on the focused row (one
+/// focus on screen, Apple TV rule); the playing row gets a barely visible
+/// plate instead, no shadow and no lift.
+private struct MusicRowPlate: View {
+    let focused: Bool
+    let active: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(focused ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary.opacity(active ? 0.07 : 0)))
+            .shadow(color: .black.opacity(focused ? 0.3 : 0), radius: 18, y: 10)
+    }
+}
+
+/// The animated «now playing» bars. Reads the player itself, so play/pause
+/// re-renders only this icon, never the row or the page.
+struct MusicNowPlayingIndicator: View {
+    let size: CGFloat
+    @Environment(MusicPlayer.self) private var player
+    var body: some View {
+        Image(systemName: "waveform")
+            .font(.system(size: size, weight: .semibold))
+            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: player.isPlaying)
+            .accessibilityLabel(L("Now Playing"))
+    }
 }

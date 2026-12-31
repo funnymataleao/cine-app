@@ -37,6 +37,11 @@ private final class MusicIdleRecognizer: UIGestureRecognizer {
         delaysTouchesBegan = false
         delaysTouchesEnded = false
         requiresExclusiveTouchType = false
+        // Every remote button and the clickpad, not only the default select.
+        allowedPressTypes = [UIPress.PressType.menu, .select, .playPause, .upArrow, .downArrow, .leftArrow, .rightArrow,
+                             .pageUp, .pageDown, .tvRemoteOneTwoThree, .tvRemoteFourColors]
+            .map { NSNumber(value: $0.rawValue) }
+        allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue), NSNumber(value: UITouch.TouchType.direct.rawValue)]
     }
     private func handle() {
         let consumed = MainActor.assumeIsolated { MusicIdleMonitor.shared.touch() }
@@ -65,6 +70,49 @@ struct MusicIdleInstaller: UIViewRepresentable {
     func updateUIView(_ view: Probe, context: Context) {}
 }
 
+/// The screensaver as shown: it takes focus itself, so any remote input
+/// reaches it and closes it, even when the window recognizer above misses the
+/// press. Before, the cover was a non-focusable layer over a still-focused
+/// page: presses went to the hidden page (Back closed the player under it)
+/// and the screensaver stayed, so nothing seemed to work.
+struct MusicIdleOverlay: View {
+    let item: MusicItem
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        MusicIdleScreen(item: item)
+            .overlay {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .focusable()
+                    .focused($focused)
+                    .focusEffectDisabled()
+                    .onTapGesture(perform: close)
+                    .onExitCommand(perform: close)
+                    .onMoveCommand { _ in close() }
+                    .onPlayPauseCommand(perform: close)
+                    .accessibilityLabel(Text(item.title))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { close() }
+            }
+            .ignoresSafeArea()
+            .defaultFocus($focused, true)
+            .onAppear {
+                focused = true
+                Task { @MainActor in
+                    for _ in 0..<5 where !focused {
+                        try? await Task.sleep(for: .milliseconds(60))
+                        focused = true
+                    }
+                }
+            }
+    }
+
+    private func close() {
+        if !MusicIdleMonitor.shared.touch() { MusicIdleMonitor.shared.hide() }
+    }
+}
+
 /// Apple-style screensaver: the cover centred with equal space above and below,
 /// the title in the bottom margin, a slowly turning blurred copy of the cover
 /// behind it with drifting colour patches taken from the cover itself.
@@ -79,19 +127,20 @@ struct MusicIdleScreen: View {
             // Oversized layers live in their own fixed 1920×1080 box so they
             // never size (and shift) the cover and the title.
             ZStack {
-                Color.black
+                // No fill of its own: the app's shared background (as on Home)
+                // shows through, with the soft blurred cover over it.
                 MusicArtwork(item: item, size: 120)
                     .frame(width: 2400, height: 2400)
                     .blur(radius: 60)
                     .saturation(1.5)
                     .scaleEffect(drifting ? 1.12 : 1)
                     .rotationEffect(.degrees(turning ? 360 : 0))
-                    .opacity(0.85)
+                    .opacity(0.6)
                 ForEach(0..<4, id: \.self) { i in
                     patch(i)
                 }
                 // Board 16 vignette: clear at the left-centre, darker towards the edges.
-                RadialGradient(colors: [.clear, Color(red: 10 / 255, green: 4 / 255, blue: 18 / 255).opacity(0.55)],
+                RadialGradient(colors: [.clear, Color(red: 10 / 255, green: 4 / 255, blue: 18 / 255).opacity(0.3)],
                                center: UnitPoint(x: 0.3, y: 0.5), startRadius: 0, endRadius: 1300)
             }
             .frame(width: 1920, height: 1080)

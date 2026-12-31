@@ -131,6 +131,28 @@ enum MusicHomeStructure {
         return output
     }
 
+    /// Home cards are music only: no clips. A song card needs its square album
+    /// cover (YouTube Music artwork); a 16:9 video frame never shows. Clips with
+    /// an audio counterpart arrive as that song from the parser; the rest go.
+    static func audioOnly(_ items: [MusicItem]) -> [MusicItem] {
+        items.filter { item in
+            switch item.kind {
+            case .video: return false
+            case .song:
+                return MusicCatalog.isCatalog(item) || MusicServerLibrary.isDisk(item) ||
+                    (MusicCatalogMatch.isMusicCover(item) && item.musicVideoType.map { !$0.contains("OMV") && !$0.contains("UGC") } ?? true)
+            default: return true
+            }
+        }
+    }
+
+    /// The same filter on a whole shelf; a shelf left empty goes.
+    static func audioOnly(_ shelf: MusicHomeShelf?) -> MusicHomeShelf? {
+        guard var shelf else { return nil }
+        shelf.items = audioOnly(shelf.items)
+        return shelf.items.isEmpty ? nil : shelf
+    }
+
     static func slot(of shelf: MusicHomeShelf) -> String? { titleSlots[MusicHomeParser.normalized(shelf.title)] }
 
     private static func isPlaylists(_ shelf: MusicHomeShelf) -> Bool {
@@ -154,13 +176,14 @@ enum MusicHomeStructure {
             // YouTube's general shelf only fills mixes; releases and library stay his own.
             let youtube = named(slot).flatMap { slot == "mixes" ? $0 : nil }
             var seen = Set<String>()
-            let merged = (items + (youtube?.items ?? [])).filter { seen.insert($0.kind.rawValue + ":" + $0.id).inserted }
+            // Filtered before the limit, so the row refills to 20 from the same source.
+            let merged = audioOnly(items + (youtube?.items ?? [])).filter { seen.insert($0.kind.rawValue + ":" + $0.id).inserted }
             guard !merged.isEmpty else { return }
             output.append(MusicHomeShelf(key: key(slot), title: title, strapline: strapline ?? youtube?.strapline, avatar: nil,
                                          layout: .cards, rows: 4, items: Array(merged.prefix(MusicHomeMetrics.cardRowLimit)),
                                          source: .personal, hiddenByDefault: false))
         }
-        func add(_ shelf: MusicHomeShelf?) { if let shelf { output.append(shelf) } }
+        func add(_ shelf: MusicHomeShelf?) { if let shelf = audioOnly(shelf) { output.append(shelf) } }
 
         ours("releases", L("New releases"), own.releases)                                                     // 1
         ours("library", L("From your library"), own.library) // 2
@@ -176,7 +199,7 @@ enum MusicHomeStructure {
         add(named("trending"))                                                                               // 14
         ours("daily", L("Your daily discover"), own.daily)                                                    // 15
         add(named("covers"))                                                                                 // 16
-        return output + unused
+        return output + unused.compactMap { audioOnly($0) }
     }
 }
 
@@ -190,7 +213,8 @@ struct MusicComposedHome: Codable, Equatable, Sendable {
     /// A saved home older than this is not shown; the page is composed anew.
     static let maxAge: TimeInterval = 7 * 24 * 3600
 
-    static func key(_ profileID: UUID) -> String { "music.home.composed.v2." + profileID.uuidString }
+    /// v3: clips and video-frame covers left the home (saved v2 homes had them).
+    static func key(_ profileID: UUID) -> String { "music.home.composed.v3." + profileID.uuidString }
 
     static func load(_ profileID: UUID, defaults: UserDefaults = .standard) -> MusicComposedHome? {
         guard let data = MusicProfileFiles.value(for: key(profileID), defaults: defaults) as? Data,
@@ -220,7 +244,7 @@ struct MusicComposedHome: Codable, Equatable, Sendable {
             if shelf.source == .personal { return complete || shelf.items.count >= before.items.count ? shelf : before }
             var kept = shelf
             var seen = Set(before.items.map { $0.kind.rawValue + ":" + $0.id })
-            kept.items = Array((before.items + shelf.items.filter { seen.insert($0.kind.rawValue + ":" + $0.id).inserted })
+            kept.items = Array((MusicHomeStructure.audioOnly(before.items) + shelf.items.filter { seen.insert($0.kind.rawValue + ":" + $0.id).inserted })
                 .prefix(max(before.items.count, MusicHomeMetrics.cardRowLimit)))
             return kept
         }

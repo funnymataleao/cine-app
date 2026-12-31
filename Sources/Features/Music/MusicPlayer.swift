@@ -44,6 +44,8 @@ final class MusicPlayer {
     @ObservationIgnored private let invalidateAudio: @Sendable (String) async -> Void
     @ObservationIgnored private let systemControls: Bool
     @ObservationIgnored private var language: AppLanguage = .en
+    /// Language used to match tracks in the catalog (lyrics voice sync reuses it).
+    var catalogLanguage: AppLanguage { language }
     @ObservationIgnored private var orderedQueue: [MusicItem] = []
     @ObservationIgnored private var selectionTask: Task<Void, Never>?
     @ObservationIgnored private var selectionID = UUID()
@@ -412,9 +414,16 @@ final class MusicPlayer {
     private func tick(elapsed: TimeInterval, duration: TimeInterval) {
         guard current != nil, loaded else { return }
         clock.elapsed = max(0, elapsed)
-        if duration > 0, duration.isFinite, abs(self.duration - duration) > 0.5 {
-            self.duration = duration
-            publishNowPlaying()
+        if duration > 0, duration.isFinite {
+            // Some YouTube AAC streams report twice their real length (6:37 shown
+            // as 13:11). The catalog length is right: keep it, or the progress bar,
+            // the next-track preload and the lyric timing all run at half speed.
+            let known = current?.duration ?? 0
+            let value = known > 0 && duration > known * 1.6 ? known : duration
+            if abs(self.duration - value) > 0.5 {
+                self.duration = value
+                publishNowPlaying()
+            }
         }
         prepareNextIfNeeded()
     }
