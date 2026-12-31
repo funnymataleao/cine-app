@@ -2,6 +2,30 @@ import XCTest
 @testable import CineShowcase
 
 final class LibraryTests: XCTestCase {
+    func testCocoonResolvesAlbumAndSingleSeparately() {
+        let album = UUID(), single = UUID()
+        let credits = [["name": "Morphine"]]
+        let a: MusicObject = ["title": "Cocoon", "artist-credit": credits, "primary-type": "Album", "id": album.uuidString]
+        let b: MusicObject = ["title": "Cocoon", "artist-credit": credits, "primary-type": "Single", "id": single.uuidString]
+        func match(_ rows: [MusicObject], _ kind: MusicItemKind) -> UUID? {
+            MusicArtistInfoService.matchingGroup(rows, title: "Cocoon", artist: "Morphine", kind: kind)
+        }
+        XCTAssertEqual(match([b, a], .album), album)
+        XCTAssertEqual(match([a, b], .single), single)
+        XCTAssertNil(match([b], .album))
+        XCTAssertNil(match([a, b], .song))
+        var another = a
+        another["id"] = UUID().uuidString
+        XCTAssertNil(match([a, another], .album))
+        another["artist-credit"] = [["name": "Aviino"]]
+        XCTAssertEqual(match([another, a], .album), album)
+        let editions: [MusicObject] = [b, a, a].map { ["release-group": $0, "artist-credit": credits] }
+        XCTAssertEqual(match(editions, .album), album)
+        XCTAssertNil(MusicLibraryManager.preferred([["albumType": "Single"]], kind: .album))
+        let rows = [["albumType": "Single"], ["albumType": "Album"]]
+        XCTAssertEqual(MusicLibraryManager.preferred(rows, kind: .album)?["albumType"] as? String, "Album")
+    }
+
     func testRadarrRepairPreservesEndpointAndRejectsUnsafeHosts() {
         let source = "http://media.local:9696"
         let old = "http://192.168.1.7:7878/radarr"
