@@ -718,23 +718,46 @@ actor MusicArtistInfoService {
     private let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("music-artist-info-v1", isDirectory: true)
 
-    func releaseGroupID(title: String, artist: String) async -> UUID? {
+    private var resolvedGroups: [[String]: UUID] = [:]
+
+    nonisolated static func matchingGroup(_ rows: [MusicObject], title: String, artist: String,
+                                          kind: MusicItemKind) -> UUID? {
+        let normalize = MusicCatalogMatch.normalize
+        var ids = Set<UUID>()
+        for row in rows {
+            // Release search returns editions nested under the same group ID.
+            let group = row["release-group"] as? MusicObject ?? row
+            guard normalize(group["title"] as? String ?? "") == normalize(title),
+                  MusicParser.array(row["artist-credit"]).contains(where: {
+                      normalize($0["name"] as? String ?? "") == normalize(artist)
+                  }),
+                  MusicLibraryManager.accepts(group["primary-type"] as? String, for: kind),
+                  let raw = group["id"] as? String, let id = UUID(uuidString: raw) else { continue }
+            ids.insert(id)
+        }
+        return ids.count == 1 ? ids.first : nil
+    }
+
+    func releaseGroupID(title: String, artist: String, kind: MusicItemKind) async throws -> UUID? {
         func phrase(_ value: String) -> String {
             value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         }
-        let query = "releasegroup:\"\(phrase(title))\" AND artistname:\"\(phrase(artist))\""
-        guard let result = try? await json("https://musicbrainz.org/ws/2/release-group/",
-                                           ["query": query, "fmt": "json", "limit": "20"], musicBrainz: true) else { return nil }
-        let normalize = MusicCatalogMatch.normalize
-        let ids = Set(MusicParser.array(result["release-groups"]).compactMap { row -> UUID? in
-            guard normalize(row["title"] as? String ?? "") == normalize(title),
-                  MusicParser.array(row["artist-credit"]).contains(where: { credit in
-                      normalize(credit["name"] as? String ?? "") == normalize(artist)
-                  }),
-                  let id = row["id"] as? String else { return nil }
-            return UUID(uuidString: id)
-        })
-        return ids.count == 1 ? ids.first : nil
+        let key = [title, artist, kind.rawValue]
+        if let cached = resolvedGroups[key] { return cached }
+        // MusicBrainz can return 503 for group search while edition search works.
+        for (resource, field) in [("release-group", "releasegroup"), ("release", "release")] {
+            try Task.checkCancellation()
+            let query = "\(field):\"\(phrase(title))\" AND artist:\"\(phrase(artist))\""
+            guard let result = try? await json("https://musicbrainz.org/ws/2/\(resource)/",
+                                               ["query": query, "fmt": "json", "limit": "25"], musicBrainz: true)
+            else { continue }
+            let rows = MusicParser.array(result[resource + "s"])
+            let id = Self.matchingGroup(rows, title: title, artist: artist, kind: kind)
+            if let id { resolvedGroups[key] = id }
+            return id
+        }
+        try Task.checkCancellation()
+        throw LibraryFailure.metadataUnavailable
     }
 
     private func json(_ base: String, _ query: [String: String], musicBrainz: Bool = false) async throws -> MusicObject {

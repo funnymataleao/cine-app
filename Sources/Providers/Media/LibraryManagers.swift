@@ -331,14 +331,20 @@ struct MusicLibraryManager {
         }
     }
 
-    /// Several release groups with the same title and artist (album and single
-    /// «Пятница»): the one of the matching type, then the original (earliest).
-    static func preferred(_ matches: [[String: Any]], single: Bool) -> [String: Any]? {
-        if matches.count <= 1 { return matches.first }
-        let type = single ? ["single", "ep"] : ["album"]
-        let typed = matches.filter { type.contains(($0["albumType"] as? String ?? "").lowercased()) }
-        let pool = typed.isEmpty ? matches : typed
-        return pool.min { ($0["releaseDate"] as? String ?? "9999") < ($1["releaseDate"] as? String ?? "9999") }
+    static func accepts(_ type: String?, for kind: MusicItemKind) -> Bool {
+        guard let type, !type.isEmpty else { return true }
+        switch kind {
+        case .album: return type.lowercased() != "single"
+        case .single: return ["single", "ep"].contains(type.lowercased())
+        default: return true
+        }
+    }
+
+    static func preferred(_ matches: [[String: Any]], kind: MusicItemKind) -> [String: Any]? {
+        let compatible = matches.filter { accepts($0["albumType"] as? String, for: kind) }
+        let exact = compatible.filter { ($0["albumType"] as? String)?.lowercased() == kind.rawValue }
+        let pool = exact.isEmpty ? compatible : exact
+        return pool.count == 1 ? pool.first : nil
     }
 
     private func lookup(_ item: MusicItem) async throws -> [String: Any] {
@@ -359,7 +365,7 @@ struct MusicLibraryManager {
         }
         for term in [artist + " " + album, album, artist] {
             let results = try await search(term)
-            if let match = Self.preferred(Self.exactMatches(results, album: album, artist: artist), single: item.kind == .single) {
+            if let match = Self.preferred(Self.exactMatches(results, album: album, artist: artist), kind: item.kind) {
                 return match
             }
             try Task.checkCancellation()
@@ -380,15 +386,15 @@ struct MusicLibraryManager {
                 $0["artistId"] as? Int == artistID && $0["foreignAlbumId"] is String &&
                 MusicCatalogMatch.normalize($0["title"] as? String ?? "") == MusicCatalogMatch.normalize(releaseGroup)
             }
-            if local.count == 1, let match = local.first { return match }
+            if let match = Self.preferred(local, kind: item.kind) { return match }
         }
 
-        if let id = await MusicArtistInfoService.shared.releaseGroupID(title: releaseGroup, artist: artist) {
+        if let id = try await MusicArtistInfoService.shared.releaseGroupID(title: releaseGroup, artist: artist, kind: item.kind) {
             try Task.checkCancellation()
             let byID = try await search("lidarr:" + id.uuidString.lowercased())
             let verified = Self.exactMatches(byID, album: releaseGroup, artist: artist)
                 .filter { ($0["foreignAlbumId"] as? String).flatMap(UUID.init(uuidString:)) == id }
-            if verified.count == 1, let match = verified.first { return match }
+            if let match = Self.preferred(verified, kind: item.kind) { return match }
         }
         if searchUnavailable { throw LibraryFailure.metadataUnavailable }
         throw LibraryFailure.server(L("No unique matching album on Lidarr"))
