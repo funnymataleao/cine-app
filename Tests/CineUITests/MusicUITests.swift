@@ -78,10 +78,29 @@ final class MusicUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.7)
         }
         XCTAssertTrue(mini.waitForExistence(timeout: 15), app.debugDescription)
+        let play = app.buttons["music.miniPlayer.play"]
+        let previous = app.buttons["music.miniPlayer.prev"]
+        let next = app.buttons["music.miniPlayer.next"]
         for _ in 0..<7 {
-            if mini.hasFocus { break }
+            if play.hasFocus { break }
             remote.press(.down)
         }
+        waitForFocus(play)
+        remote.press(.right)
+        waitForFocus(next)
+        remote.press(.right)
+        remote.press(.left)
+        waitForFocus(play)
+        remote.press(.left)
+        waitForFocus(previous)
+        remote.press(.left)
+        remote.press(.right)
+        waitForFocus(play)
+        remote.press(.up)
+        waitForFocus(mini)
+        remote.press(.down)
+        waitForFocus(play)
+        remote.press(.up)
         waitForFocus(mini)
         capture("sidebar-player-focused")
         remote.press(.select)
