@@ -2,6 +2,45 @@ import XCTest
 @testable import CineShowcase
 
 final class LibraryTests: XCTestCase {
+    private func musicRelease(_ id: String, _ reason: String? = nil) throws -> ManagedRelease {
+        try XCTUnwrap(ManagedRelease(["guid": id, "indexerId": 1, "title": "Fixture", "protocol": "torrent",
+                                      "approved": reason == nil, "rejections": reason.map { [$0] } ?? []]))
+    }
+
+    func testLidarrWaitsForDurationAndRetriesOnlySearch() async throws {
+        let wrong = try musicRelease("1", "Wrong album")
+        let pending = try musicRelease("2", "Album duration is missing, unable to validate size until it is available")
+        let ok = try musicRelease("3")
+        var reads = 0, searches = 0
+        let result = try await LidarrReleaseSearch.load(duration: nil, readDuration: {
+            reads += 1
+            return reads == 2 ? 1826691 : 0
+        }, search: {
+            searches += 1
+            return searches == 1 ? [wrong, pending] : [wrong, ok]
+        }, pause: {})
+        XCTAssertEqual(searches, 2)
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(result.filter(\.approved).map(\.guid), ["3"])
+        XCTAssertFalse(LidarrReleaseSearch.needsDuration([pending, ok]))
+        XCTAssertFalse(LidarrReleaseSearch.needsDuration([wrong]))
+        XCTAssertFalse(LidarrReleaseSearch.message([wrong, pending]).contains("Wrong album"))
+    }
+
+    func testLidarrDurationWaitIsBoundedAndCancellable() async throws {
+        let pending = try musicRelease("1", "Album duration unavailable")
+        var reads = 0, searches = 0
+        _ = try await LidarrReleaseSearch.load(duration: 0, readDuration: { reads += 1; return 0 },
+                                               search: { searches += 1; return [pending] }, pause: {})
+        XCTAssertEqual(reads, 8)
+        XCTAssertEqual(searches, 1)
+        do {
+            _ = try await LidarrReleaseSearch.load(duration: 0, readDuration: { 0 },
+                                                   search: { XCTFail(); return [] }, pause: { throw CancellationError() })
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {}
+    }
+
     func testCocoonResolvesAlbumAndSingleSeparately() {
         let album = UUID(), single = UUID()
         let credits = [["name": "Morphine"]]
