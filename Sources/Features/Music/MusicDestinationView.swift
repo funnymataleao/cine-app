@@ -284,9 +284,9 @@ struct MusicDestinationView: View {
             try? await Task.sleep(for: .milliseconds(250))
             if !Task.isCancelled { focus = "play" }
         }
-        .task(id: page.item.id + (downloadItem == nil ? "" : "-picking")) {
-            guard downloadItem == nil else { return }
-            await refreshDownloadState()
+        .task(id: MusicDownloads.shared.observationID(page.item, picking: downloadItem != nil)) {
+            guard downloadItem == nil, isAlbum, !onDisk else { return }
+            await MusicDownloads.shared.observe(page.item) { downloadState = $0 }
         }
         .fullScreenCover(item: $downloadItem) { album in
             LibraryReleasePicker(target: .music(album)) { downloadState = .queued }
@@ -333,17 +333,6 @@ struct MusicDestinationView: View {
             let match = try? await MusicCatalogMatches.shared.match(album, language: Localizer.language)
             guard !Task.isCancelled else { return }
             if let match { downloadItem = match } else { downloadState = .failed(L("No verified music relationship")) }
-        }
-    }
-
-    @MainActor private func refreshDownloadState() async {
-        guard isAlbum, !onDisk, let manager = MusicLibraryManager.configured else { return }
-        while !Task.isCancelled {
-            if let state = try? await manager.state(collection?.item ?? item), !Task.isCancelled { downloadState = state }
-            switch downloadState {
-            case .queued, .downloading: try? await Task.sleep(for: .seconds(10))
-            default: return
-            }
         }
     }
 
@@ -883,7 +872,7 @@ private struct MusicDownloadLabel: View {
     private var title: String {
         switch state {
         case .available: L("On disk")
-        case .downloading(let percent): "\(percent)%"
+        case .downloading: state.label
         case .queued, .requested: L("In queue")
         case .failed: L("Download")
         default: L("Download")
@@ -908,8 +897,10 @@ private struct MusicDownloadLabel: View {
             default:
                 Image(systemName: "plus").font(.system(size: 23, weight: .semibold))
             }
-            Text(title).font(.system(size: 29, weight: .semibold))
+            Text(title).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
         .foregroundStyle(focused ? Color.black : Color.primary)
         .padding(.horizontal, 28)
         .frame(height: 76)

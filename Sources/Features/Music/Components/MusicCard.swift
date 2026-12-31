@@ -658,9 +658,9 @@ struct MusicActionsOverlay<Content: View>: View {
         .fullScreenCover(item: $libraryItem) { item in
             LibraryReleasePicker(target: .music(item)) { libraryState = .queued }
         }
-        .task(id: request?.item.id) {
-            guard let item = request?.item, let manager = MusicLibraryManager.configured else { return }
-            if let state = try? await manager.state(item), !Task.isCancelled { libraryState = state }
+        .task(id: MusicDownloads.shared.observationID(request?.item, picking: libraryItem != nil)) {
+            guard libraryItem == nil, let item = request?.item else { return }
+            await MusicDownloads.shared.observe(item) { libraryState = $0 }
         }
         .onDisappear { lookup?.cancel() }
     }
@@ -705,6 +705,7 @@ struct MusicActionsOverlay<Content: View>: View {
     }
 
     private func startDownload(_ value: MusicMenuRequest) {
+        guard libraryState == .unavailable || libraryState.canAdd else { return }
         let item = value.item
         if MusicCatalog.isCatalog(item) {
             let album: MusicItem

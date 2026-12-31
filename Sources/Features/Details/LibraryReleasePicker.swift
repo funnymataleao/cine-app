@@ -47,6 +47,72 @@ struct ManagedRelease: Identifiable {
     }
 }
 
+/// A successful grab can precede Lidarr's first queue snapshot. Share its
+/// album ID across the album page and the long-press menu.
+@MainActor @Observable final class MusicDownloads {
+    static let shared = MusicDownloads()
+    struct Ticket: Equatable {
+        let id: Int
+        let date = Date()
+    }
+    struct ObservationID: Equatable {
+        let item: String?
+        let ticket: Ticket?
+        let picking: Bool
+    }
+
+    func observationID(_ item: MusicItem?, picking: Bool) -> ObservationID {
+        ObservationID(item: item?.id, ticket: ticket(item), picking: picking)
+    }
+
+    private var tickets: [String: Ticket] = [:]
+
+    private func key(_ item: MusicItem, address: String) -> String {
+        MusicCatalog.key(address, MusicCatalogMatch.artist(item), MusicLibraryManager.albumTitle(item) ?? item.title,
+                         item.kind == .single ? "single" : "album")
+    }
+
+    func queued(_ item: MusicItem, id: Int, address: String) {
+        tickets = tickets.filter { Date().timeIntervalSince($0.value.date) < 86400 }
+        tickets[key(item, address: address)] = Ticket(id: id)
+    }
+
+    private func ticket(_ item: MusicItem?) -> Ticket? {
+        guard let item, let manager = MusicLibraryManager.configured else { return nil }
+        return tickets[key(item, address: manager.client.address)]
+    }
+
+    func observe(_ item: MusicItem, update: (LibraryState) -> Void) async {
+        guard let manager = MusicLibraryManager.configured else { return }
+        let pending = ticket(item)
+        var lastActive = pending?.date
+        var id = pending?.id
+        if let pending, Date().timeIntervalSince(pending.date) < 60 { update(.queued) }
+        while !Task.isCancelled {
+            do {
+                if id == nil { id = try await manager.localID(item) }
+                guard let id else { return }
+                let state = try await manager.state(albumID: id)
+                try Task.checkCancellation()
+                switch state {
+                case .queued, .downloading:
+                    lastActive = Date()
+                    update(state)
+                case .absent where lastActive.map({ Date().timeIntervalSince($0) < 60 }) == true:
+                    // Keep the last state as the queue appears or hands off to import.
+                    break
+                default:
+                    update(state)
+                    return
+                }
+            } catch {
+                guard !Task.isCancelled, lastActive != nil else { return }
+            }
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        }
+    }
+}
+
 enum LidarrReleaseSearch {
     static func needsDuration(_ releases: [ManagedRelease]) -> Bool {
         guard !releases.contains(where: \.approved) else { return false }
@@ -411,6 +477,9 @@ struct LibraryReleasePicker: View {
                 _ = try await client.checkedRoot()
                 try Task.checkCancellation()
                 _ = try await client.request(client.api + "release", method: "POST", body: ["guid": release.guid, "indexerId": release.indexerID])
+                if case .music(let item) = target, let itemID {
+                    MusicDownloads.shared.queued(item, id: itemID, address: client.address)
+                }
                 queued = true; selected = nil; onQueued()
             } catch is CancellationError {} catch { selected = nil; fail(error) }
         }
