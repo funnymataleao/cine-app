@@ -1,3 +1,6 @@
+import class AVFoundation.AVAudioFile
+import class AVFoundation.AVAudioPCMBuffer
+import class AVFoundation.AVAudioFormat
 import XCTest
 import CryptoKit
 @testable import CineShowcase
@@ -447,6 +450,79 @@ extension YTMusicTests {
         }
         XCTAssertTrue(condition(), "Timed out", file: file, line: line)
     }
+    @MainActor func testAlbumEndFallbackAndLateNotification() async throws {
+        let engine = FakeMusicEngine(), player = makePlayer(engine, radio: [Self.track("outside")])
+        let album = ["a","b","c"].map(Self.track)
+        player.play(queue: album, startAt: 0, source: "album", continueWithRadio: false)
+        await waitUntil { engine.token != nil }
+        let first = try XCTUnwrap(engine.token)
+        engine.onState?(true, false)
+        XCTAssertTrue(player.actualPlaying)
+        engine.onTick?(199.9, 400)
+        await waitUntil { engine.prepared != nil }
+        engine.onTick?(200, 400)
+        XCTAssertEqual(player.current?.id, "b")
+        engine.onEnd?(first)
+        XCTAssertEqual(player.current?.id, "b")
+        engine.onTick?(199.8, 200)
+        engine.onState?(false, false)
+        XCTAssertFalse(player.actualPlaying)
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertEqual(player.current?.id, "c")
+        engine.end()
+        XCTAssertNil(player.current)
+        XCTAssertFalse(player.isPlaying)
+        player.play(queue: album, startAt: 0, source: "album", continueWithRadio: false)
+        await waitUntil { engine.token != nil }
+        XCTAssertEqual(player.current?.id, "a")
+        XCTAssertTrue(player.isPlaying)
+        player.stop()
+    }
+
+    @MainActor func testAlbumPauseNearEndDoesNotSkip() async throws {
+        let engine = FakeMusicEngine(), player = makePlayer(engine)
+        player.autoplay = false
+        player.play(queue: ["a","b"].map(Self.track), startAt: 0, source: "album")
+        await waitUntil { engine.token != nil }
+        engine.onTick?(199.5, 200)
+        player.togglePlayPause()
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertEqual(player.current?.id, "a")
+        player.seek(to: 30)
+        player.togglePlayPause()
+        XCTAssertTrue(engine.playing)
+        XCTAssertEqual(engine.position, 30)
+        player.stop()
+    }
+
+    @MainActor func testNativeQueuePlaysWholeAlbum() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cine-queue-silence.caf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100))
+        buffer.frameLength = 44100
+        buffer.floatChannelData?[0].initialize(repeating: 0, count: 44100)
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        }
+        let player = MusicPlayer(engine: AVMusicPlaybackEngine(), catalog: FakeMusicCatalog([Self.track("outside")]),
+                                 resolveAudio: { _ in url }, invalidateAudio: { _ in })
+        defer { player.stop() }
+        let album = ["a","b","c"].map(Self.track)
+        player.play(queue: album, startAt: 0, source: "album", continueWithRadio: false)
+        var heard: [String] = []
+        for _ in 0..<240 {
+            if let id = player.current?.id, player.actualPlaying, player.clock.elapsed > 0, heard.last != id { heard.append(id) }
+            if player.current == nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(heard, ["a", "b", "c"])
+        XCTAssertNil(player.current)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertFalse(player.actualPlaying)
+    }
+
     @MainActor func testPlayerPreviousNextAndShuffle() async {
         let engine = FakeMusicEngine(), player = makePlayer(engine)
         player.autoplay = false
