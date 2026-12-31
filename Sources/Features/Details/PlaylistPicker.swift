@@ -161,6 +161,7 @@ struct PlaylistPicker: View {
     private var libraryDetail: String {
         switch library {
         case .failed(let message): message
+        case .registered: L("Choose a release")
         case .absent: L("Your server downloads it to your library")
         case .unavailable: L("Connect a library manager in Settings")
         default: ""

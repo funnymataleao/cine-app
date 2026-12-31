@@ -2,6 +2,45 @@ import XCTest
 @testable import CineShowcase
 
 final class LibraryTests: XCTestCase {
+    func testRadarrRepairPreservesEndpointAndRejectsUnsafeHosts() {
+        let source = "http://media.local:9696"
+        let old = "http://192.168.1.7:7878/radarr"
+        XCTAssertEqual(LibraryAutoConnect.repairCandidate(.radarr, saved: old, prowlarr: source), "http://media.local:7878/radarr")
+        for value in ["http://other.local:7878", "http://203.0.113.1", "https://192.168.1.1",
+                      "http://user@192.168.1.7", old + "?q=1", old + "#fragment"] {
+            XCTAssertNil(LibraryAutoConnect.repairCandidate(.radarr, saved: value, prowlarr: source))
+        }
+        XCTAssertNil(LibraryAutoConnect.repairCandidate(.radarr, saved: old, prowlarr: "http://example.org"))
+    }
+
+    func testLidarrRepairKeepsItsOwnPortAndSeparatesIndexerTimeout() {
+        let old = "http://192.168.1.7:8686"
+        let source = "http://media.local:9696"
+        XCTAssertEqual(LibraryAutoConnect.repairCandidate(.lidarr, saved: old, prowlarr: source), "http://media.local:8686")
+        XCTAssertNil(LibraryAutoConnect.repairCandidate(.lidarr, saved: old, prowlarr: "http://example.org"))
+        XCTAssertNil(LibraryAutoConnect.repairCandidate(.sonarr, saved: old, prowlarr: source))
+        let client = ArrClient(kind: .lidarr, address: old, apiKey: "")
+        XCTAssertEqual(client.timeout(for: "api/v1/rootfolder", method: "GET"), 5)
+        XCTAssertEqual(client.timeout(for: "api/v1/release", method: "GET"), 90)
+        XCTAssertEqual(client.timeout(for: "api/v1/release", method: "POST"), 20)
+    }
+
+    func testRadarrSeparatesLibraryRequestsFromIndexerSearch() {
+        let client = ArrClient(kind: .radarr, address: "http://media.local:7878", apiKey: "")
+        XCTAssertEqual(client.timeout(for: "api/v3/rootfolder", method: "GET"), 5)
+        XCTAssertEqual(client.timeout(for: "api/v3/movie", method: "GET"), 5)
+        XCTAssertEqual(client.timeout(for: "api/v3/release", method: "GET"), 90)
+        XCTAssertEqual(client.timeout(for: "api/v3/release", method: "POST"), 20)
+        XCTAssertFalse(LibraryState.registered.canAdd)
+        XCTAssertNotEqual(LibraryState.registered, .available)
+    }
+
+    func testRadarrStorageRejectionOutranksMoreFrequentReasons() {
+        let other = ["English Language", "Not enough seeders", "CAM is not wanted in profile"]
+        XCTAssertFalse(ManagedRelease.blockedByStorage(other))
+        XCTAssertTrue(ManagedRelease.blockedByStorage(other + ["Importing after download will exceed available disk space"]))
+    }
+
     func testDockerHostIsReplacedByServerHost() {
         XCTAssertEqual(LibraryAutoConnect.reachable("http://radarr:7878", via: "http://media.local:9696"), "http://media.local:7878")
         XCTAssertEqual(LibraryAutoConnect.reachable("http://localhost:8989/", via: "http://192.168.1.5:9696"), "http://192.168.1.5:8989")

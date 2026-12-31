@@ -4,6 +4,7 @@ import Foundation
 enum LibraryState: Equatable {
     case unavailable          // no manager connected for this kind of title
     case absent               // can be added
+    case registered
     case requested            // Overseerr/Jellyseerr: waiting for approval
     case queued               // added, searching / waiting for a download
     case downloading(Int)     // percent
@@ -14,6 +15,7 @@ enum LibraryState: Equatable {
         switch self {
         case .unavailable: ""
         case .absent: L("Add to Library")
+        case .registered: L("Added to Radarr")
         case .requested: L("Requested")
         case .queued: L("In queue")
         case .downloading(let p): String(format: L("Downloading %d%%"), p)
@@ -48,8 +50,21 @@ struct ArrClient {
 
     // MARK: HTTP
 
+    func timeout(for path: String, method: String) -> TimeInterval {
+        if kind == .lidarr, method == "GET" {
+            if path == "api/v1/rootfolder" { return 5 }
+            if path == "api/v1/release" { return 90 }
+        }
+        guard kind == .radarr, method == "GET" else { return 20 }
+        switch path {
+        case "api/v3/release": return 90
+        case "api/v3/rootfolder", "api/v3/movie": return 5
+        default: return 20
+        }
+    }
+
     func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Any? = nil) async throws -> Any {
-        var req = URLRequest(url: try LocalHTTP.url(address, path: path, query: query), timeoutInterval: 20)
+        var req = URLRequest(url: try LocalHTTP.url(address, path: path, query: query), timeoutInterval: timeout(for: path, method: method))
         req.httpMethod = method
         req.setValue(apiKey, forHTTPHeaderField: "X-Api-Key")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -57,7 +72,16 @@ struct ArrClient {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        let (data, http) = try await self.http.send(req)
+        let data: Data
+        let http: HTTPURLResponse
+        do {
+            (data, http) = try await self.http.send(req)
+        } catch TorrentFailure.slow where (kind == .radarr || kind == .lidarr) && !(method == "GET" && path == api + "release") {
+            throw TorrentFailure.unavailable
+        }
+        if kind == .lidarr, method == "GET", path == "api/v1/album/lookup", [502, 503, 504].contains(http.statusCode) {
+            throw LibraryFailure.metadataUnavailable
+        }
         if [401, 403].contains(http.statusCode) { throw TorrentFailure.unauthorized }
         if (300..<400).contains(http.statusCode) { throw TorrentFailure.proxyLogin }
         guard (200..<300).contains(http.statusCode) else {
@@ -153,7 +177,10 @@ struct ArrClient {
             if size > 0 { return .downloading(max(0, min(99, Int(((size - left) / size * 100).rounded())))) }
             if kind == .sonarr, let stats = item["statistics"] as? [String: Any],
                (stats["episodeFileCount"] as? Int ?? 0) > 0 { return .available }
-            return item["monitored"] as? Bool == false ? .absent : .queued
+            if item["monitored"] as? Bool == false {
+                return kind == .radarr ? .registered : .absent
+            }
+            return .queued
         } catch {
             return .failed((error as? TorrentFailure)?.message ?? (error as? LibraryFailure)?.message ?? L("Server is not responding"))
         }
@@ -249,9 +276,10 @@ struct SeerrClient {
 }
 
 enum LibraryFailure: Error {
-    case notFound, notConfigured, server(String)
+    case notFound, notConfigured, metadataUnavailable, server(String)
     var message: String {
         switch self {
+        case .metadataUnavailable: L("Lidarr is online, but album search is temporarily unavailable.")
         case .notFound: L("This title was not found on the server")
         case .notConfigured: L("Choose a folder and quality in the service settings")
         case .server(let message): message
@@ -319,8 +347,18 @@ struct MusicLibraryManager {
         guard !artist.isEmpty else { throw LibraryFailure.notFound }
         // MusicBrainz search can miss «artist album» with Cyrillic or an
         // apostrophe (5'nizza «Пятница»): try the album and the artist alone too.
+        var searchUnavailable = false
+        func search(_ term: String) async throws -> [[String: Any]] {
+            try Task.checkCancellation()
+            do {
+                return try await client.request("api/v1/album/lookup", query: [.init(name: "term", value: term)]) as? [[String: Any]] ?? []
+            } catch LibraryFailure.metadataUnavailable {
+                searchUnavailable = true
+                return []
+            }
+        }
         for term in [artist + " " + album, album, artist] {
-            let results = try await client.request("api/v1/album/lookup", query: [.init(name: "term", value: term)]) as? [[String: Any]] ?? []
+            let results = try await search(term)
             if let match = Self.preferred(Self.exactMatches(results, album: album, artist: artist), single: item.kind == .single) {
                 return match
             }
@@ -347,11 +385,12 @@ struct MusicLibraryManager {
 
         if let id = await MusicArtistInfoService.shared.releaseGroupID(title: releaseGroup, artist: artist) {
             try Task.checkCancellation()
-            let byID = try await client.request("api/v1/album/lookup", query: [.init(name: "term", value: "lidarr:" + id.uuidString.lowercased())]) as? [[String: Any]] ?? []
+            let byID = try await search("lidarr:" + id.uuidString.lowercased())
             let verified = Self.exactMatches(byID, album: releaseGroup, artist: artist)
                 .filter { ($0["foreignAlbumId"] as? String).flatMap(UUID.init(uuidString:)) == id }
             if verified.count == 1, let match = verified.first { return match }
         }
+        if searchUnavailable { throw LibraryFailure.metadataUnavailable }
         throw LibraryFailure.server(L("No unique matching album on Lidarr"))
     }
 
@@ -425,6 +464,42 @@ struct MusicLibraryManager {
 /// Reads Radarr/Sonarr connections the user already configured in their own Prowlarr
 /// or Overseerr (with the key the user entered for it) and connects the same servers here.
 enum LibraryAutoConnect {
+    // Offer a host change only for a numeric LAN address and the user's
+    // configured local Prowlarr. Never infer consent from a failed request.
+    static func repairCandidate(_ kind: ServerKind, saved: String, prowlarr: String) -> String? {
+        guard [.radarr, .lidarr].contains(kind), var target = URLComponents(string: saved),
+              let ip = target.host?.split(separator: ".").compactMap({ UInt8($0) }),
+              ip.count == 4, ip.map({ String($0) }).joined(separator: ".") == target.host,
+              ip[0] == 10 || (ip[0] == 192 && ip[1] == 168) || (ip[0] == 172 && (16...31).contains(ip[1])),
+              let source = URLComponents(string: prowlarr), let host = source.host,
+              host.lowercased().hasSuffix(".local"), source.user == nil, source.password == nil,
+              source.scheme == target.scheme else { return nil }
+        target.host = host
+        guard let address = target.string else { return nil }
+        return sameHostCandidates(address, base: prowlarr, kind: kind).first
+    }
+
+    static func repairAddress(_ kind: ServerKind) -> String? {
+        let source = ServerCredentials(kind: .prowlarr)
+        guard source.status == .connected else { return nil }
+        return repairCandidate(kind, saved: ServerCredentials(kind: kind).address, prowlarr: source.address)
+    }
+
+    @MainActor
+    static func reconnect(_ kind: ServerKind, to address: String) async throws {
+        let saved = ServerCredentials(kind: kind)
+        let old = saved.address
+        let token = saved.token
+        guard address == repairAddress(kind) else { throw ServerFailure.invalidAddress }
+        let name = try await ServerClient().checkManagementService(kind, address: address, token: token)
+        try Task.checkCancellation()
+        guard saved.address == old, saved.token == token, address == repairAddress(kind) else {
+            throw ServerFailure.invalidAddress
+        }
+        saved.saveAddress(address, username: saved.username)
+        saved.saveStatus(.connected, name: name)
+    }
+
     struct Found: Equatable { let kind: ServerKind; let address: String; let apiKey: String }
 
     /// Docker service names and loopback addresses are only reachable from the server itself:

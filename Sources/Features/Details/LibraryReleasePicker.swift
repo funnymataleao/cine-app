@@ -15,6 +15,14 @@ struct ManagedRelease: Identifiable {
     let fullSeason: Bool
     let episodes: [Int]
     let info: ReleaseInfo
+    static func blockedByStorage(_ reasons: [String]) -> Bool {
+        reasons.contains { reason in
+            let text = reason.lowercased()
+            return text.contains("exceed available disk space") || text.contains("not enough free space")
+                || text.contains("insufficient disk space")
+        }
+    }
+
     var id: String { String(indexerID) + ":" + guid }
     init?(_ value: [String: Any]) {
         guard let guid = value["guid"] as? String, !guid.isEmpty,
@@ -105,6 +113,7 @@ struct LibraryReleasePicker: View {
     @State private var selected: ManagedRelease?
     @State private var working = false
     @State private var error: String?
+    @State private var repairAddress: String?
     @State private var queued = false
     @State private var attempted = false
     @State private var job: Task<Void, Never>?
@@ -163,6 +172,11 @@ struct LibraryReleasePicker: View {
             QualityRow(title: L("Cancel"), icon: "xmark") { self.selected = nil }
         } else if let error {
             Text(error).font(.callout).foregroundStyle(.secondary)
+            if let repairAddress {
+                QualityRow(title: String(format: L(target.manager == .lidarr ? "Connect Lidarr to %@" : "Connect Radarr to %@"), repairAddress), icon: "network") {
+                    reconnect(repairAddress)
+                }
+            }
             QualityRow(title: L("Try Again"), icon: "arrow.clockwise") { begin() }
             QualityRow(title: L("Cancel"), icon: "xmark") { dismiss() }
         } else if client == nil {
@@ -213,6 +227,13 @@ struct LibraryReleasePicker: View {
             Text(String(format: L("%@ returned no releases."), target.manager.title)).foregroundStyle(.secondary)
         } else if releases.contains(where: \.approved) {
             Text(L("Music Release Preferences exclude every approved release.")).foregroundStyle(.secondary)
+        } else if target.manager == .radarr {
+            Text(L("Added to Radarr")).font(.headline)
+            if ManagedRelease.blockedByStorage(rejectionReasons) {
+                Text(L("Not enough space on the Radarr server. Free up space and try again."))
+            } else {
+                Text(L("No releases match the current Radarr settings."))
+            }
         } else {
             Text(String(format: L("%@ rejected every release found (%ld)."), target.manager.title, releases.count))
                 .foregroundStyle(.secondary)
@@ -253,7 +274,27 @@ struct LibraryReleasePicker: View {
                 release.leechers.map { "↓ " + String($0) } ?? "", release.indexer]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
+    private func reconnect(_ address: String) {
+        guard !working else { return }
+        working = true
+        job = Task { @MainActor in
+            defer { working = false }
+            do {
+                try await LibraryAutoConnect.reconnect(target.manager, to: address)
+                repairAddress = nil
+                error = nil
+                attempted = false
+                itemID = nil
+                releases = []
+            } catch is CancellationError {} catch {
+                self.error = LibraryAutoConnect.failureMessage(error)
+            }
+        }
+    }
+
     private func fail(_ value: Error) {
+        repairAddress = (value as? TorrentFailure) == .unavailable
+            ? LibraryAutoConnect.repairAddress(target.manager) : nil
         error = (value as? LibraryFailure)?.message ?? (value as? TorrentFailure)?.message ?? L("Server is not responding")
     }
     private func begin() {
@@ -413,8 +454,27 @@ struct LibraryReleasePicker: View {
             IntegrationGuideCard(title: target.manager.title, instructions: target.manager.setupInstructions, documentation: target.manager.documentation)
         } else {
             let options = musicOptions
-            Text(options.isEmpty ? L("No matching approved releases") : L("Found in torrents: %d releases of this album", filtered.count))
-                .font(.system(size: 23)).foregroundStyle(.tertiary)
+            if options.isEmpty {
+                // Say why nothing can be downloaded instead of one vague line.
+                Group {
+                    if releases.isEmpty {
+                        Text(String(format: L("%@ returned no releases."), target.manager.title))
+                    } else if releases.contains(where: \.approved) {
+                        Text(L("Music Release Preferences exclude every approved release."))
+                    } else {
+                        Text(String(format: L("%@ rejected every release found (%ld)."), target.manager.title, releases.count))
+                        ForEach(Array(rejectionReasons.prefix(3)), id: \.self) { reason in
+                            Text(reason).lineLimit(2)
+                        }
+                    }
+                }
+                .font(.system(size: 23)).foregroundStyle(.secondary)
+                MusicQualityRow(title: L("Try Again"), detail: nil, recommended: false) { search() }
+                    .padding(.top, 16)
+            } else {
+                Text(L("Found in torrents: %d releases of this album", filtered.count))
+                    .font(.system(size: 23)).foregroundStyle(.tertiary)
+            }
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(options) { option in
