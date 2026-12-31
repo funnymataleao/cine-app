@@ -47,6 +47,53 @@ struct ManagedRelease: Identifiable {
     }
 }
 
+enum LidarrReleaseSearch {
+    static func needsDuration(_ releases: [ManagedRelease]) -> Bool {
+        guard !releases.contains(where: \.approved) else { return false }
+        return releases.contains { release in
+            release.rejections.contains { reason in
+                let text = reason.lowercased()
+                return text.contains("album duration") || text.contains("unable to validate size until")
+            }
+        }
+    }
+
+    static func message(_ releases: [ManagedRelease]) -> String {
+        if releases.isEmpty { return L("No releases found") }
+        if releases.contains(where: \.approved) { return L("Music Release Preferences exclude every approved release.") }
+        if needsDuration(releases) { return L("Lidarr is still checking the album. Try again shortly.") }
+        let reasons = releases.flatMap(\.rejections)
+        if ManagedRelease.blockedByStorage(reasons) { return L("Not enough space on the music server.") }
+        if !reasons.isEmpty && reasons.allSatisfy({ $0.localizedCaseInsensitiveContains("wrong album") }) {
+            return L("Only other albums were found.")
+        }
+        return L("No releases match the current Lidarr settings.")
+    }
+
+    // Lidarr registers the album before its background refresh fills in the
+    // duration. Poll only that album and retry the read-only search at most once.
+    static func load(duration: Int?, readDuration: () async throws -> Int,
+                     search: () async throws -> [ManagedRelease],
+                     pause: () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }) async throws -> [ManagedRelease] {
+        var remaining = 8
+        func waitForDuration() async throws -> Bool {
+            while remaining > 0 {
+                try Task.checkCancellation()
+                remaining -= 1
+                try await pause()
+                if try await readDuration() > 0 { return true }
+            }
+            return false
+        }
+        if let duration, duration <= 0 { _ = try await waitForDuration() }
+        try Task.checkCancellation()
+        let first = try await search()
+        guard needsDuration(first), try await waitForDuration() else { return first }
+        try Task.checkCancellation()
+        return try await search()
+    }
+}
+
 enum MusicReleasePreferences {
     static let formatsKey = "cine.music.release.formats"
     static let maxSizeKey = "cine.music.release.maxMB"
@@ -315,20 +362,32 @@ struct LibraryReleasePicker: View {
                     seasons = (item["seasons"] as? [[String: Any]] ?? []).compactMap { $0["seasonNumber"] as? Int }.filter { $0 > 0 }.sorted()
                     if seasons.isEmpty { throw LibraryFailure.notFound }
                     selectedSeason = nil
-                } else { try await fetch(client, id: id) }
+                } else { try await fetch(client, id: id, duration: item["duration"] as? Int) }
             } catch is CancellationError {} catch { fail(error) }
         }
     }
-    private func fetch(_ client: ArrClient, id: Int) async throws {
+    private func fetch(_ client: ArrClient, id: Int, duration: Int? = nil) async throws {
         let key = target.manager == .radarr ? "movieId" : target.manager == .sonarr ? "seriesId" : "albumId"
         var query = [URLQueryItem(name: key, value: String(id))]
         if let selectedSeason { query.append(.init(name: "seasonNumber", value: String(selectedSeason))) }
-        guard let result = try await client.request(client.api + "release", query: query) as? [[String: Any]] else {
-            throw TorrentFailure.invalidResponse
+        func requestReleases() async throws -> [ManagedRelease] {
+            guard let result = try await client.request(client.api + "release", query: query) as? [[String: Any]] else {
+                throw TorrentFailure.invalidResponse
+            }
+            var seen = Set<String>()
+            return result.compactMap(ManagedRelease.init).filter { seen.insert($0.id).inserted }
+        }
+        let results: [ManagedRelease]
+        if client.kind == .lidarr {
+            results = try await LidarrReleaseSearch.load(duration: duration, readDuration: {
+                let album = try await client.request("api/v1/album/\(id)") as? [String: Any]
+                return album?["duration"] as? Int ?? 0
+            }, search: requestReleases)
+        } else {
+            results = try await requestReleases()
         }
         try Task.checkCancellation()
-        var seen = Set<String>()
-        releases = result.compactMap(ManagedRelease.init).filter { seen.insert($0.id).inserted }.sorted {
+        releases = results.sorted {
             if $0.info.resolution != $1.info.resolution { return $0.info.resolution > $1.info.resolution }
             if $0.seeders != $1.seeders { return ($0.seeders ?? -1) > ($1.seeders ?? -1) }
             return $0.id < $1.id
@@ -443,7 +502,7 @@ struct LibraryReleasePicker: View {
             Label(L("In queue"), systemImage: "checkmark.circle.fill").font(.system(size: 30, weight: .bold))
             MusicQualityRow(title: L("OK"), detail: nil, recommended: false) { dismiss() }
                 .padding(.top, 16)
-        } else if working && releases.isEmpty {
+        } else if working && filtered.isEmpty {
             HStack(spacing: 16) { ProgressView(); Text(L("Searching torrents…")).font(.system(size: 25)) }
                 .foregroundStyle(.secondary)
         } else if let error {
@@ -455,24 +514,12 @@ struct LibraryReleasePicker: View {
         } else {
             let options = musicOptions
             if options.isEmpty {
-                // Say why nothing can be downloaded instead of one vague line.
-                Group {
-                    if releases.isEmpty {
-                        Text(String(format: L("%@ returned no releases."), target.manager.title))
-                    } else if releases.contains(where: \.approved) {
-                        Text(L("Music Release Preferences exclude every approved release."))
-                    } else {
-                        Text(String(format: L("%@ rejected every release found (%ld)."), target.manager.title, releases.count))
-                        ForEach(Array(rejectionReasons.prefix(3)), id: \.self) { reason in
-                            Text(reason).lineLimit(2)
-                        }
-                    }
-                }
-                .font(.system(size: 23)).foregroundStyle(.secondary)
+                Text(LidarrReleaseSearch.message(releases))
+                    .font(.callout).foregroundStyle(.secondary)
                 MusicQualityRow(title: L("Try Again"), detail: nil, recommended: false) { search() }
                     .padding(.top, 16)
             } else {
-                Text(L("Found in torrents: %d releases of this album", filtered.count))
+                Text(L("Choose a release"))
                     .font(.system(size: 23)).foregroundStyle(.tertiary)
             }
             ScrollView {
