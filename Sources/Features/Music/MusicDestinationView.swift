@@ -33,6 +33,7 @@ struct MusicDestinationView: View {
     /// same header, same player, nothing else on screen changes.
     @State private var showingLyrics = false
     @State private var lastTrackFocus: String?
+    @State private var pendingTrackFocus: String?
     @State private var inlineLyrics: TrackLyrics = .unavailable
     @State private var inlineLyricsTrack: String?
     @Namespace private var collectionFocus
@@ -238,22 +239,23 @@ struct MusicDestinationView: View {
                                 play(page, at: index, shuffled: false)
                             }
                             .id("track-" + String(index))
+                            .task(id: pendingTrackFocus) {
+                                let key = "track-" + String(index)
+                                guard pendingTrackFocus == key else { return }
+                                // A lazy row must be mounted before tvOS can give it focus.
+                                await Task.yield()
+                                guard !Task.isCancelled, pendingTrackFocus == key else { return }
+                                focus = key
+                                pendingTrackFocus = nil
+                            }
                         }
                     }
                     .padding(.horizontal, MusicRow.listInset + 48)
                     .padding(.vertical, 24)
                 }
                 .padding(.horizontal, -48)
-                .scrollClipDisabled(false)
-                .mask {
-                    VStack(spacing: 0) {
-                        Rectangle().fill(.black)
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 90)
-                    }
-                }
                 .frame(maxHeight: .infinity)
                 .layoutPriority(1)
-                .musicBackToTop()
                 .focusSection()
                 // The playing track stays in view as the queue moves on, unless
                 // focus is in the list (then the list is the user's to scroll).
@@ -263,8 +265,8 @@ struct MusicDestinationView: View {
                 }
                 .onChange(of: MusicIdleMonitor.shared.showing) { _, showing in
                     guard !showing, let key = lastTrackFocus else { return }
+                    pendingTrackFocus = key
                     reader.scrollTo(key, anchor: .center)
-                    focus = key
                 }
                 .onChange(of: playingHere ? activeID : nil, initial: true) { _, id in
                     guard let id, let focus, !focus.hasPrefix("track-"),

@@ -67,7 +67,7 @@ struct MusicRow: View, Equatable {
             if queueStyle {
                 MusicQueueRowLabel(item: item, active: active, focused: hasFocus)
             } else {
-                MusicRowLabel(item: item, number: number, numberWidth: Self.numberWidth(trackCount: trackCount), active: active, showsArtwork: showsArtwork, focused: hasFocus)
+                MusicRowLabel(item: item, number: number, numberWidth: Self.numberWidth(trackCount: trackCount), active: active, showsArtwork: showsArtwork)
             }
         }
         // No platter at rest (board 9); the focused row is the one white element.
@@ -128,7 +128,7 @@ private struct MusicRowLabel: View {
     let numberWidth: CGFloat
     let active: Bool
     let showsArtwork: Bool
-    var focused = false
+    @Environment(\.isFocused) private var focused
 
     var body: some View {
         HStack(spacing: 8) {
