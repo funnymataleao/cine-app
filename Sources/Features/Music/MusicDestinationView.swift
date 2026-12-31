@@ -781,7 +781,7 @@ struct MusicDestinationView: View {
         player.shuffle = false
         let covered = page.tracks.map { $0.withArtwork(from: page.item) }
         let tracks = shuffled ? covered.shuffled() : covered
-        player.play(queue: tracks, startAt: index, source: page.item.title)
+        player.play(queue: tracks, startAt: index, source: page.item.title, continueWithRadio: !isAlbum)
     }
 
     /// A library album often holds only the tracks that were imported (one

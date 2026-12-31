@@ -975,7 +975,7 @@ struct MusicView: View {
         if let local = unifiedIndex?.collections[item.id], !local.isEmpty {
             // Library album (banner «Recently added»): play it from the library.
             player.shuffle = false
-            player.play(queue: local, startAt: 0, source: item.title)
+            player.play(queue: local, startAt: 0, source: item.title, continueWithRadio: false)
             openPlayer()
             return
         }
@@ -985,7 +985,7 @@ struct MusicView: View {
                 return
             }
             player.shuffle = false
-            player.play(queue: page.tracks, startAt: 0, source: item.title)
+            player.play(queue: page.tracks, startAt: 0, source: item.title, continueWithRadio: false)
             openPlayer()
         }
     }

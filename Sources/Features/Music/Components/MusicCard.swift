@@ -692,11 +692,11 @@ struct MusicActionsOverlay<Content: View>: View {
             switch action {
             case .listen:
                 player.shuffle = false
-                player.play(queue: list, startAt: 0, source: item.title)
+                player.play(queue: list, startAt: 0, source: item.title, continueWithRadio: item.kind != .album && item.kind != .single)
                 NotificationCenter.default.post(name: .musicShowPlayer, object: nil)
             case .shuffle:
                 player.shuffle = false
-                player.play(queue: list.shuffled(), startAt: 0, source: item.title)
+                player.play(queue: list.shuffled(), startAt: 0, source: item.title, continueWithRadio: item.kind != .album && item.kind != .single)
                 NotificationCenter.default.post(name: .musicShowPlayer, object: nil)
             case .next: for track in list.reversed() { player.playNext(track) }
             case .last: for track in list { player.addToQueue(track) }

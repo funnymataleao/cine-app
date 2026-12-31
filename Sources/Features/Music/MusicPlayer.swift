@@ -55,7 +55,9 @@ final class MusicPlayer {
     @ObservationIgnored private var consecutiveErrors = 0
     @ObservationIgnored private var handledFailure: UUID?
     @ObservationIgnored private var loaded = false
-    @ObservationIgnored private var actualPlaying = false
+    private(set) var actualPlaying = false
+    @ObservationIgnored private var endCheck: Task<Void, Never>?
+    @ObservationIgnored private var endCheckToken: UUID?
     @ObservationIgnored private var catalogLookahead: Task<Void, Never>?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
     @ObservationIgnored private var prefetchID: UUID?
@@ -88,7 +90,7 @@ final class MusicPlayer {
         engine.onTick = { [weak self] elapsed, duration in self?.tick(elapsed: elapsed, duration: duration) }
         engine.onState = { [weak self] playing, buffering in self?.engineState(playing: playing, buffering: buffering) }
         engine.onEnd = { [weak self] token in
-            guard let self, self.token == token, self.isPlaying else { return }
+            guard let self, self.token == token, self.isPlaying, !self.waitingForRadio else { return }
             self.advance(automatic: true)
         }
         engine.onFailure = { [weak self] token in self?.engineFailed(token) }
@@ -110,7 +112,7 @@ final class MusicPlayer {
     private static func playable(_ item: MusicItem) -> Bool { item.kind == .song || item.kind == .video }
     func play(_ item: MusicItem) {
         if Self.playable(item) { playRadio(from: item); return }
-        select { catalog in
+        select(continueWithRadio: item.kind != .album && item.kind != .single) { catalog in
             switch item.kind {
             case .album, .single:
                 let page = try await catalog.album(item.id)
@@ -136,7 +138,7 @@ final class MusicPlayer {
         play(queue: [item], startAt: 0, source: item.title)
         extendRadioIfNeeded(force: true, explicit: true)
     }
-    private func select(_ operation: @escaping (any MusicCatalogProviding) async throws -> ([MusicItem], String?), source: @escaping () -> String) {
+    private func select(continueWithRadio: Bool, _ operation: @escaping (any MusicCatalogProviding) async throws -> ([MusicItem], String?), source: @escaping () -> String) {
         selectionTask?.cancel()
         let id = UUID()
         selectionID = id
@@ -147,7 +149,7 @@ final class MusicPlayer {
                 let (tracks, continuation) = try await operation(catalog)
                 guard let self, self.selectionID == id, !Task.isCancelled else { return }
                 self.selectionTask = nil
-                self.startQueue(tracks, startAt: 0, source: source(), radioContinuation: continuation)
+                self.startQueue(tracks, startAt: 0, source: source(), radioContinuation: continuation, continueWithRadio: continueWithRadio)
             } catch {
                 guard let self, self.selectionID == id, !Task.isCancelled else { return }
                 self.selectionTask = nil
@@ -156,11 +158,11 @@ final class MusicPlayer {
         }
     }
 
-    func play(queue: [MusicItem], startAt: Int, source: String) {
+    func play(queue: [MusicItem], startAt: Int, source: String, continueWithRadio: Bool = true) {
         cancelSelection()
-        startQueue(queue, startAt: startAt, source: source, radioContinuation: nil)
+        startQueue(queue, startAt: startAt, source: source, radioContinuation: nil, continueWithRadio: continueWithRadio)
     }
-    private func startQueue(_ items: [MusicItem], startAt: Int, source: String, radioContinuation: String?) {
+    private func startQueue(_ items: [MusicItem], startAt: Int, source: String, radioContinuation: String?, continueWithRadio: Bool) {
         let playable = items.filter(Self.playable)
         guard !playable.isEmpty else { lastError = L("Unable to load music"); return }
         cancelRadio()
@@ -176,7 +178,7 @@ final class MusicPlayer {
         consecutiveErrors = 0
         radioToken = radioContinuation
         usedRadioTokens.removeAll()
-        radioExhausted = playable.contains { MusicCatalog.isCatalog($0) || MusicServerLibrary.isDisk($0) }
+        radioExhausted = !continueWithRadio || playable.contains { MusicCatalog.isCatalog($0) || MusicServerLibrary.isDisk($0) }
         videoPaused = false
         isPlaying = true
         if shuffle { reorderQueue() }
@@ -215,12 +217,13 @@ final class MusicPlayer {
         isPlaying = true
         activateAudioSession()
         registerRemoteCommands()
-        if loaded { engine.play() }
+        if loaded { engine.play(); checkForMissingEnd() }
         else { isBuffering = true }
         publishNowPlaying()
         extendRadioIfNeeded()
     }
     private func pause() {
+        cancelEndCheck()
         isPlaying = false
         actualPlaying = false
         isBuffering = false
@@ -249,12 +252,14 @@ final class MusicPlayer {
     func seek(to seconds: TimeInterval) {
         guard current != nil, seconds.isFinite else { return }
         let target = min(max(0, seconds), duration > 0 ? duration : max(0, seconds))
+        cancelEndCheck()
         clock.elapsed = target
         if loaded { engine.seek(to: target) }
         publishNowPlaying()
         prepareNextIfNeeded()
     }
     func stop() {
+        cancelEndCheck()
         cancelSelection()
         cancelRadio()
         discardPrefetch()
@@ -285,6 +290,7 @@ final class MusicPlayer {
     }
     private func startTrack(at target: Int, position: TimeInterval, retry: Int) {
         guard queue.indices.contains(target) else { return }
+        cancelEndCheck()
         let oldItem = current
         discardPrefetch()
         loadTask?.cancel()
@@ -350,6 +356,7 @@ final class MusicPlayer {
     }
     private func advance(automatic: Bool, skippingError: Bool = false) {
         guard current != nil else { return }
+        cancelEndCheck()
         let target: Int?
         if skippingError { target = index + 1 < queue.count ? index + 1 : (repeatMode == .all && queue.count > 1 ? 0 : nil) }
         else { target = nextIndex(automatic: automatic) }
@@ -381,6 +388,7 @@ final class MusicPlayer {
             startTrack(at: target, position: 0, retry: 0)
             extendRadioIfNeeded()
         } else if autoplay && !radioExhausted {
+            actualPlaying = false
             waitingForRadio = true
             isBuffering = isPlaying
             extendRadioIfNeeded(force: true)
@@ -425,13 +433,55 @@ final class MusicPlayer {
                 publishNowPlaying()
             }
         }
+        // The stream can report twice the catalogue duration and continue
+        // ticking through silence. The normal end notification then arrives late.
+        if isPlaying, !waitingForRadio, self.duration > 0, elapsed >= self.duration,
+           duration > self.duration * 1.6 {
+            advance(automatic: true)
+            return
+        }
+        checkForMissingEnd()
         prepareNextIfNeeded()
     }
+
+    private func cancelEndCheck() {
+        endCheck?.cancel()
+        endCheck = nil
+        endCheckToken = nil
+    }
+
+    // Some items pause or stall at the last audio sample without delivering
+    // didPlayToEndTime. Only consider that an end if the clock stops there.
+    private func checkForMissingEnd() {
+        guard loaded, isPlaying, !waitingForRadio, duration > 0, clock.elapsed > 0,
+              duration - clock.elapsed <= 1, endCheckToken != token else { return }
+        let generation = token
+        endCheckToken = generation
+        endCheck = Task { [weak self] in
+            var previous = self?.clock.elapsed
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(1250)) } catch { return }
+                guard let self, self.token == generation, self.isPlaying, self.loaded,
+                      !self.waitingForRadio else { return }
+                guard self.duration - self.clock.elapsed <= 1 else {
+                    self.cancelEndCheck()
+                    return
+                }
+                if previous == self.clock.elapsed || self.clock.elapsed >= self.duration {
+                    self.advance(automatic: true)
+                    return
+                }
+                previous = self.clock.elapsed
+            }
+        }
+    }
+
     private func engineState(playing: Bool, buffering: Bool) {
         guard current != nil, loaded else { return }
         actualPlaying = playing && isPlaying
         isBuffering = isPlaying && buffering
         if actualPlaying { consecutiveErrors = 0 }
+        if !playing { checkForMissingEnd() }
         publishNowPlaying()
     }
 

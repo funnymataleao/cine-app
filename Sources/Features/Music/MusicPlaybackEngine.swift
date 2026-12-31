@@ -48,11 +48,16 @@ final class AVMusicPlaybackEngine: MusicPlaybackEngine {
                 self.onState?(self.player.timeControlStatus == .playing, self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate)
             }
         }
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
-            Task { @MainActor in
-                guard let self, self.player.currentItem != nil else { return }
-                let duration = self.player.currentItem?.duration.seconds ?? 0
-                self.onTick?(time.seconds.isFinite ? time.seconds : 0, duration.isFinite ? duration : 0)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            // Read position and duration from the same current item. A queued
+            // callback from the previous song must never finish its successor.
+            MainActor.assumeIsolated {
+                guard let self, let item = self.player.currentItem,
+                      self.tokens[ObjectIdentifier(item)] == self.currentToken else { return }
+                let elapsed = item.currentTime().seconds
+                let duration = item.duration.seconds
+                guard elapsed.isFinite else { return }
+                self.onTick?(elapsed, duration.isFinite ? duration : 0)
             }
         }
         let center = NotificationCenter.default
