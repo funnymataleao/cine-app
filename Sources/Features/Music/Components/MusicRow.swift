@@ -4,7 +4,7 @@ struct MusicRow: View, Equatable {
     static let listInset: CGFloat = 16
     static let rowInset: CGFloat = 22
     static func numberWidth(trackCount: Int) -> CGFloat {
-        CGFloat(max(2, String(max(1, trackCount)).count)) * 14
+        CGFloat(max(2, String(max(1, trackCount)).count)) * 18
     }
     // The first glyph and the last duration share the same content inset.
     static let numberLeadingInset: CGFloat = listInset + rowInset
@@ -137,6 +137,7 @@ private struct MusicRowLabel: View {
                     MusicNowPlayingIndicator(size: 22)
                 } else {
                     Text(String(number)).font(.system(size: 24).monospacedDigit())
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
             }
             .foregroundStyle(focused ? Color.black.opacity(0.55) : (active ? Color.primary : Color.secondary))
@@ -194,7 +195,7 @@ struct MusicNowPlayingIndicator: View {
     var body: some View {
         Image(systemName: "waveform")
             .font(.system(size: size, weight: .semibold))
-            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: player.isPlaying)
+            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: player.actualPlaying)
             .accessibilityLabel(L("Now Playing"))
     }
 }

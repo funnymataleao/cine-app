@@ -32,6 +32,7 @@ struct MusicDestinationView: View {
     /// «Lyrics» on the album page swaps the track list for the lyrics in place:
     /// same header, same player, nothing else on screen changes.
     @State private var showingLyrics = false
+    @State private var lastTrackFocus: String?
     @State private var inlineLyrics: TrackLyrics = .unavailable
     @State private var inlineLyricsTrack: String?
     @Namespace private var collectionFocus
@@ -162,7 +163,6 @@ struct MusicDestinationView: View {
                             player.togglePlayPause()
                         } else {
                             play(page, at: 0, shuffled: false)
-                            focusPlayer()
                         }
                     }
                     .focused($focus, equals: "play")
@@ -174,7 +174,6 @@ struct MusicDestinationView: View {
                     }
                     MusicActionButton(title: L("Shuffle"), symbol: "shuffle") {
                         play(page, at: 0, shuffled: true)
-                        focusPlayer()
                     }
                     .focused($focus, equals: "shuffle")
                     .accessibilityIdentifier("music.album.shuffle")
@@ -233,7 +232,9 @@ struct MusicDestinationView: View {
                     LazyVStack(spacing: 6) {
                         ForEach(page.tracks.enumerated(), id: \.offset) { index, track in
                             MusicRow(item: track, number: index + 1, trackCount: page.tracks.count, active: activeID == track.id, onMoveLeft: { focus = "inlinePlay" },
+                                     externalFocus: $focus, focusKey: "track-" + String(index),
                                      menuLanguage: Localizer.language, openRelated: select) {
+                                lastTrackFocus = "track-" + String(index)
                                 play(page, at: index, shuffled: false)
                             }
                             .id("track-" + String(index))
@@ -256,8 +257,17 @@ struct MusicDestinationView: View {
                 .focusSection()
                 // The playing track stays in view as the queue moves on, unless
                 // focus is in the list (then the list is the user's to scroll).
+                .onChange(of: focus) { _, key in
+                    guard let key else { return }
+                    lastTrackFocus = key.hasPrefix("track-") ? key : nil
+                }
+                .onChange(of: MusicIdleMonitor.shared.showing) { _, showing in
+                    guard !showing, let key = lastTrackFocus else { return }
+                    reader.scrollTo(key, anchor: .center)
+                    focus = key
+                }
                 .onChange(of: playingHere ? activeID : nil, initial: true) { _, id in
-                    guard let id, focus != nil,
+                    guard let id, let focus, !focus.hasPrefix("track-"),
                           let index = page.tracks.firstIndex(where: { $0.id == id }) else { return }
                     withAnimation(.easeInOut(duration: 0.3)) { reader.scrollTo("track-" + String(index), anchor: .center) }
                 }
@@ -284,7 +294,7 @@ struct MusicDestinationView: View {
         .defaultFocus($focus, "play")
         .task(id: page.item.id) {
             try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled { focus = "play" }
+            if !Task.isCancelled, focus == nil, lastTrackFocus == nil { focus = "play" }
         }
         .task(id: MusicDownloads.shared.observationID(page.item, picking: downloadItem != nil)) {
             guard downloadItem == nil, isAlbum, !onDisk else { return }
@@ -294,14 +304,6 @@ struct MusicDestinationView: View {
             LibraryReleasePicker(target: .music(album)) { downloadState = .queued }
         }
         .onDisappear { downloadLookup?.cancel() }
-    }
-
-    /// After Listen / Shuffle: focus goes to the player's Play/Pause on the left.
-    private func focusPlayer() {
-        Task { @MainActor in
-            await Task.yield()
-            focus = "inlinePlay"
-        }
     }
 
     private var isAlbum: Bool { item.kind == .album || item.kind == .single }

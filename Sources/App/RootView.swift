@@ -289,14 +289,20 @@ private struct ProfileTabs: View {
                     .transition(.opacity)
             }
         }
+        .onChange(of: MusicPlayer.shared.isPlaying) { _, playing in
+            if !playing { MusicIdleMonitor.shared.hide() }
+        }
+        .onChange(of: MusicPlayer.shared.current == nil) { _, empty in
+            if empty { showingMusicPlayer = false }
+        }
         .task {
             // Music screensaver: a minute without remote input while music plays.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 let idle = MusicIdleMonitor.shared
-                if MusicPlayer.shared.isPlaying, Date().timeIntervalSince(idle.lastInteraction) > MusicIdleMonitor.delay {
+                if MusicPlayer.shared.actualPlaying, Date().timeIntervalSince(idle.lastInteraction) > MusicIdleMonitor.delay {
                     idle.show()
-                } else if !MusicPlayer.shared.isPlaying && idle.showing {
+                } else if !MusicPlayer.shared.actualPlaying && idle.showing {
                     idle.hide()
                 }
             }
