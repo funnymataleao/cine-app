@@ -8,6 +8,7 @@ enum LibraryState: Equatable {
     case requested            // Overseerr/Jellyseerr: waiting for approval
     case queued               // added, searching / waiting for a download
     case downloading(Int)     // percent
+    case importing
     case available            // file is in the library
     case failed(String)
 
@@ -18,6 +19,7 @@ enum LibraryState: Equatable {
         case .registered: L("Added to Radarr")
         case .requested: L("Requested")
         case .queued: L("In queue")
+        case .importing: L("Importing…")
         case .downloading(let p): String(format: L("Downloading %d%%"), p)
         case .available: L("In Library")
         case .failed(let message): message
@@ -421,6 +423,10 @@ struct MusicLibraryManager {
         if tracks > 0, files >= tracks { return .available }
         let matching = queue.filter { $0["albumId"] as? Int == id }
         guard !matching.isEmpty else { return .absent }
+        if matching.allSatisfy({ row in
+            let stage = (row["trackedDownloadState"] as? String)?.lowercased()
+            return stage == "importpending" || stage == "importing" || row["status"] as? String == "completed"
+        }) { return .importing }
         var size = 0.0, left = 0.0
         for row in matching {
             guard let bytes = (row["size"] as? NSNumber)?.doubleValue, bytes > 0,
@@ -429,6 +435,7 @@ struct MusicLibraryManager {
             left += remaining
         }
         guard size.isFinite, left.isFinite else { return .queued }
+        if left == 0 { return .importing }
         return .downloading(Int(max(0, min(99, (size - left) / size * 100))))
     }
 

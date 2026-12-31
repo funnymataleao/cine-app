@@ -95,7 +95,7 @@ struct ManagedRelease: Identifiable {
                 let state = try await manager.state(albumID: id)
                 try Task.checkCancellation()
                 switch state {
-                case .queued, .downloading:
+                case .queued, .downloading, .importing:
                     lastActive = Date()
                     update(state)
                 case .absent where lastActive.map({ Date().timeIntervalSince($0) < 60 }) == true:

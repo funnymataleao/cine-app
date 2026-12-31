@@ -876,6 +876,7 @@ private struct MusicDownloadLabel: View {
         switch state {
         case .available: L("On disk")
         case .downloading(let percent): "\(percent)%"
+        case .importing: state.label
         case .queued, .requested: L("In queue")
         case .failed: L("Download")
         default: L("Download")
@@ -895,7 +896,7 @@ private struct MusicDownloadLabel: View {
                         .rotationEffect(.degrees(-90))
                 }
                 .frame(width: 26, height: 26)
-            case .queued, .requested:
+            case .queued, .requested, .importing:
                 Image(systemName: "clock").font(.system(size: 23, weight: .semibold))
             default:
                 Image(systemName: "plus").font(.system(size: 23, weight: .semibold))
