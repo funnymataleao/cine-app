@@ -75,6 +75,13 @@ enum MusicHomeStructure {
         shelf.items.count < minimumCards && shelf.key != key("mixes") && shelf.key != key("releases")
     }
 
+    // Search also returns back catalog and unrelated artists. Require a
+    // stated release year before admitting a search result to the monthly cache.
+    static func recentSearchResults(_ items: [MusicItem], artist: String, now: Date = Date()) -> [MusicItem] {
+        let dated = items.filter { $0.subtitle.firstMatch(of: /\b(19|20)\d{2}\b/) != nil }
+        return releases(dated, seeds: [artist], related: [], now: now)
+    }
+
     /// «New releases» to his taste: only releases (album / single with a cover)
     /// whose artist is one of his `seeds` (library, history, likes; strongest
     /// first) or `related` artists. Seed releases lead (by seed weight, then in
@@ -228,6 +235,24 @@ struct MusicComposedHome: Codable, Equatable, Sendable {
         home.savedAt = Date()
         guard let data = try? JSONEncoder().encode(home) else { return }
         MusicProfileFiles.set(data, for: key(profileID), defaults: defaults)
+    }
+
+    /// Keep a restored page stable under the remote, but let a short
+    /// releases row grow without moving any surviving focused card.
+    func fillingReleases(from fresh: Self) -> Self {
+        let key = MusicHomeStructure.key("releases")
+        guard let row = fresh.shelves.first(where: { $0.key == key }) else { return self }
+        var result = self
+        if let index = shelves.firstIndex(where: { $0.key == key }) {
+            let old = shelves[index].items
+            guard old.count < MusicHomeMetrics.cardRowLimit, row.items.count > old.count else { return self }
+            let ids = Set(old.map(\.id))
+            let current = Set(row.items.map(\.id))
+            result.shelves[index].items = old.filter { current.contains($0.id) } + row.items.filter { !ids.contains($0.id) }
+        } else {
+            result.shelves.insert(row, at: 0)
+        }
+        return result
     }
 
     /// The fresh composition takes the slot order. A shelf already on screen

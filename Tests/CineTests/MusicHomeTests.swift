@@ -299,6 +299,27 @@ final class MusicHomeTests: XCTestCase {
                   duration: nil, explicit: false, playlistId: nil)
     }
 
+    func testSearchFillRequiresMatchingArtistCoverAndExplicitRecentYear() {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let items = [release("old", "Me", subtitle: "2020"), release("unknown", "Me"),
+                     release("other", "Other", subtitle: "2026"), release("ok", "Me", subtitle: "Album • 2026"),
+                     release("bare", "Me", subtitle: "2026", cover: false)]
+        XCTAssertEqual(MusicHomeStructure.recentSearchResults(items, artist: "Me", now: now).map(\.id), ["ok"])
+    }
+
+    func testSavedReleaseRowGrowsInPlaceWithoutReplacingOtherShelves() {
+        let one = release("1", "Me"), two = release("2", "Me")
+        func home(_ items: [MusicItem]) -> MusicComposedHome {
+            MusicComposedHome(chips: [], shelves: MusicHomeStructure.arrange(youtube: [], own: .init(releases: items)))
+        }
+        var saved = home([one])
+        saved.shelves.append(shelf("Other"))
+        let filled = saved.fillingReleases(from: home([two, one]))
+        XCTAssertEqual(filled.shelves.first?.items.map(\.id), ["1", "2"])
+        XCTAssertEqual(filled.shelves.last, saved.shelves.last)
+        XCTAssertEqual(filled.fillingReleases(from: home([two])), filled)
+    }
+
     func testReleasesDropGenericArtistsAndPutSeedsFirst() {
         let items = [release("generic", "AI Pop Star"), release("near", "Related Band"), release("mine", "My Artist")]
         let result = MusicHomeStructure.releases(items, seeds: ["My Artist"], related: ["Related Band"])

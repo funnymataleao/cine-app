@@ -726,13 +726,14 @@ struct MusicView: View {
         }
         .onChange(of: feed.filter { $0.group == MusicFeedInput.historyGroup }.map(\.id)) { _, _ in rememberHome() }
         .onChange(of: releases, initial: true) { _, value in
-            mergeReleases(value)
-        }
-        .onAppear {
+            // Restore before the first discovery update can overwrite the cache.
             if weeklyReleases.isEmpty, let data = MusicProfileFiles.value(for: Self.releaseCacheKey(profileID)) as? Data,
                let cached = try? JSONDecoder().decode([MusicItem].self, from: data) {
                 mergeReleases(cached)
             }
+            mergeReleases(value)
+        }
+        .onAppear {
             player.historyKey = MusicShelfStore.recentKey(profileID)
             recentItems = MusicRecentHistory.read(MusicShelfStore.recentKey(profileID))
         }
@@ -1291,11 +1292,45 @@ struct MusicView: View {
         }
     }
 
+    /// Supplement a sparse monthly feed from the same artists' current-year
+    /// catalog. Never wait for the full, rate-limited library walk.
+    @MainActor private func refillReleases(_ index: MusicUnifiedIndex) async {
+        let seeds = index.artists.map(\.title)
+        func count() -> Int {
+            MusicHomeStructure.releases(weeklyReleases, seeds: seeds, related: []).count
+        }
+        guard count() < MusicHomeStructure.minimumCards else { return }
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let client = YTMusicClient(language: language)
+        let names = Array(index.artists.sorted {
+            (index.artistAlbums[$0.id]?.count ?? 0) > (index.artistAlbums[$1.id]?.count ?? 0)
+        }.prefix(32).map(\.title))
+        for start in stride(from: 0, to: names.count, by: 4) {
+            guard !Task.isCancelled, scenePhase == .active else { return }
+            let items = await withTaskGroup(of: [MusicItem].self) { group in
+                for name in names[start..<min(start + 4, names.count)] {
+                    group.addTask {
+                        let found = try? await client.search(name + " " + String(year), filter: .albums)
+                        return MusicHomeStructure.recentSearchResults(found ?? [], artist: name)
+                    }
+                }
+                var found: [MusicItem] = []
+                for await batch in group { found += batch }
+                return found
+            }
+            guard !Task.isCancelled else { return }
+            mergeReleases(library.visible(items))
+            if count() >= MusicHomeMetrics.cardRowLimit { break }
+        }
+    }
+
     /// Your artists' releases of the last month (iTunes dates, YouTube Music
     /// albums with covers), refreshed every six hours, kept between launches.
     @MainActor private func refreshReleases() async {
         guard scenePhase == .active, let index = unifiedIndex, !index.artists.isEmpty else { return }
         let profile = profileID.uuidString
+        await refillReleases(index)
+        guard !Task.isCancelled else { return }
         // Lidarr's calendar: releases of every artist it follows, every 3 hours.
         let lidarrKey = "music.releases.lidarrAt.v1." + profile
         let lidarrAge = Date().timeIntervalSince1970 - (MusicProfileFiles.value(for: lidarrKey) as? Double ?? 0)
@@ -1389,8 +1424,10 @@ struct MusicView: View {
         let fresh = MusicComposedHome(chips: homePage?.chips ?? [], shelves: structuredShelves)
         guard !fresh.shelves.isEmpty || complete else { return }
         let next = MusicComposedHome.merge(shown: composedHome, fresh: fresh, complete: complete)
-        if homeFromSaved, composedHome != nil {
+        if homeFromSaved, let shown = composedHome {
             if complete { MusicComposedHome.save(next, profileID: profileID) }
+            let filled = shown.fillingReleases(from: next)
+            if filled != shown { composedHome = filled }
             return
         }
         guard next != composedHome else { return }
