@@ -11,6 +11,9 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [["albumId": 42]]), .queued)
         XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [["albumId": 43]]), .absent)
         XCTAssertEqual(MusicLibraryManager.downloadState(album: album(7), queue: []), .absent)
+        let completed: MusicObject = ["albumId": 42, "size": 378694220, "sizeleft": 0, "trackedDownloadState": "importPending"]
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(0), queue: [completed]), .importing)
+        XCTAssertEqual(MusicLibraryManager.downloadState(album: album(8), queue: [completed]), .available)
         XCTAssertEqual(MusicLibraryManager.downloadState(album: album(8), queue: [active]), .available)
     }
 
